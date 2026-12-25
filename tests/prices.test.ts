@@ -1,23 +1,25 @@
 import { beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, writeFileSync } from "node:fs";
+import { Readable } from "node:stream";
+import { gzipSync } from "node:zlib";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { eq, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import { marketPrice, priceUpdate, stockMovement } from "@/db/schema";
-import { choose, type Product, readProducts } from "@/games/mtg/prices";
+import { choose, mtgjsonPrices, type Product, readProducts } from "@/games/mtg/prices";
+import { getGame } from "@/games";
 import { syncScryfall } from "@/games/mtg/sync";
 import { addLine, commitBatch, createBatch } from "@/inventory/intake";
 import { addLocation } from "@/inventory/locations";
 import { searchPrintings } from "@/inventory/search";
-import { priceFor } from "@/pricing/price";
 import { priceStatus, refreshPricesIfOld, updatePrices } from "@/pricing/update";
 import { bulkFile, rawCard, testDb } from "./helpers";
 
 let n = 0;
 const product = (scryfall_id: string, nm: string, over: object = {}) => ({
   id: ++n, scryfall_id, edition: "Set", variation: "", is_foil: "false",
-  condition_values: { nm_price: nm, ex_price: "8.00", vg_price: "6.00", g_price: "4.00" }, ...over,
+  condition_values: { nm_price: nm }, ...over,
 });
 const list = (products: unknown[], date = "2026-12-25") => {
   const file = join(mkdtempSync(join(tmpdir(), "ck-")), "list.json");
@@ -40,8 +42,7 @@ test("reads foil, etched and duplicate listings correctly", () => {
     product("a", "20.00", { is_foil: "true" }), product("a", "15.00", { is_foil: "true", variation: "Foil Etched Retro Frame" }),
     product("", "1.00"), product("b", "0.00")].forEach((p) => choose(chosen, p));
   const rows = [...chosen.values()].map((c) => c.row);
-  expect(rows.map((r) => [r.finish, r.nm])).toEqual([["nonfoil", "10.00"], ["foil", "20.00"], ["etched", "15.00"]]);
-  expect(rows[0]).toMatchObject({ lp: "8.00", mp: "6.00", hp: "4.00" });
+  expect(rows.map((r) => [r.finish, r.price])).toEqual([["nonfoil", "10.00"], ["foil", "20.00"], ["etched", "15.00"]]);
 });
 
 test("reads the list piece by piece, however it is split", async () => {
@@ -61,10 +62,32 @@ test("each update replaces yesterday's prices", async () => {
   await updatePrices(db, "mtg", { file: list([product("a", "10.00"), product("b", "5.00"), product("unknown", "9.00")]) });
   await updatePrices(db, "mtg", { file: list([product("a", "12.00")], "2026-12-26") });
   expect(await db.select().from(marketPrice)).toHaveLength(1);
-  const prices = (await find("aaa 1")).finishes[0].prices;
-  expect([priceFor(prices, "NM"), priceFor(prices, "LP"), priceFor(prices, "HP"), priceFor(prices, "DMG")]).toEqual([12, 8, 4, null]);
-  expect((await find("aaa 2")).finishes[0].prices).toBeNull();
+  expect((await find("aaa 1")).finishes[0].price).toBe("12.00");
+  expect((await find("aaa 2")).finishes[0].price).toBeNull();
   expect(await priceStatus(db, "mtg")).toBe("Card Kingdom prices from 2026-12-26");
+});
+
+test("the daily source updates prices and keeps those it leaves out", async () => {
+  await updatePrices(db, "mtg", { file: list([product("a", "10.00"), product("b", "5.00")]) });
+  const day = (price: number) => ({ "2026-12-25": 1, "2026-12-26": price });
+  const files: Record<string, string> = {
+    "AllPricesToday.json.gz": JSON.stringify({ meta: { date: "2026-12-26" }, data: {
+      u1: { paper: { cardkingdom: { retail: { normal: day(11), etched: day(30) } } } },
+      back: { paper: { cardkingdom: { retail: { normal: day(99) } } } },
+      token: { paper: { cardkingdom: { retail: { foil: day(20) } } } },
+      u2: { paper: { tcgplayer: { retail: { normal: day(7) } } } }, u3: { mtgo: {} } } }),
+    "csv/cardIdentifiers.csv.gz": 'uuid,scryfallId,other\nu1,a,"x,y"\nback,a,\nu2,b,\nu3,,\n',
+    "csv/tokenIdentifiers.csv.gz": "scryfallId,uuid\na,token\n",
+  };
+  const load = () => mtgjsonPrices(async (name) => Readable.from([gzipSync(files[name])]));
+  const { prices } = getGame("mtg"), real = prices!.load;
+  prices!.load = load;
+  try { await updatePrices(db, "mtg"); } finally { prices!.load = real; }
+  const rows = await db.select().from(marketPrice).orderBy(marketPrice.price);
+  expect(rows.map((r) => [r.finish, r.price])).toEqual([["nonfoil", "5.00"], ["nonfoil", "11.00"], ["foil", "20.00"], ["etched", "30.00"]]);
+  expect(await priceStatus(db, "mtg")).toBe("Card Kingdom prices from 2026-12-26");
+  files["csv/cardIdentifiers.csv.gz"] = "changed\n";
+  await expect(load()).rejects.toThrow(/changed format/);
 });
 
 test("a broken list keeps the old prices", async () => {
@@ -89,12 +112,12 @@ test("browsing refreshes old prices once, and waits after a failure", async () =
   expect(await refreshPricesIfOld(db, "mtg", run)).toBe(true);
 });
 
-test("cost is shared out using the price for each card's condition", async () => {
+test("cost is shared out by Near Mint price, whatever the condition", async () => {
   await updatePrices(db, "mtg", { file: list([product("a", "12.00")]) });
   const batchId = await createBatch(db, "staff", { gameId: "mtg", source: "x" }), locationId = await addLocation(db, "Box");
   const line = { batchId, printingId: (await find("aaa 1")).id, finish: "nonfoil", language: "en", quantity: 1, locationId };
   await addLine(db, "staff", { ...line, condition: "NM" });
   await addLine(db, "staff", { ...line, condition: "DMG" });
   await commitBatch(db, "staff", batchId, 8);
-  expect((await db.select().from(stockMovement)).map((m) => Number(m.unitCost)).sort()).toEqual([2, 6]);
+  expect((await db.select().from(stockMovement)).map((m) => Number(m.unitCost))).toEqual([4, 4]);
 });

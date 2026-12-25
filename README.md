@@ -41,8 +41,12 @@ Magic prices come from Card Kingdom. Only today's are kept: each update replaces
 The app fetches them by itself when someone opens it and they are over 12 hours old. The page does not wait; new prices
 show on the next page load once the download finishes. Every batch shows the date of its prices.
 
-Card Kingdom offers only its full list, not a lookup per card, which is why a copy is kept at all. Their EX, VG and G
-grades are shown as LP, MP and HP. They publish no price for damaged cards.
+Every condition shows the Near Mint price, damaged cards included.
+
+Card Kingdom refuses requests from Vercel, so the daily prices come through [MTGJSON](https://mtgjson.com), which republishes
+them every day. It leaves out a few percent; those cards keep their last price. To refresh them too, run
+`bun run prices mtg --full` on the shop's computer now and then. It asks Card Kingdom directly and updates whichever
+database `DATABASE_URL` in `.env` points to.
 
 ## Commands
 
@@ -50,6 +54,7 @@ grades are shown as LP, MP and HP. They publish no price for damaged cards.
 |---|---|
 | `bun run sync mtg --file <file>` | Load Magic from an already downloaded Scryfall `default_cards` file |
 | `bun run prices` | Fetch today's prices now (normally automatic) |
+| `bun run prices mtg --full` | Get Card Kingdom's own complete list (not from Vercel) |
 | `bun run sync` | Refresh card data for every game. Run weekly, or when cards are missing |
 | `bun run sync mtg --set <codes>` | Add or refresh just those sets |
 | `bun run scan:index mtg` | Prepare new cards for the camera scanner |

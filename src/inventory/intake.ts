@@ -4,7 +4,6 @@ import {
   cardSet, type Condition, intakeBatch, intakeLine, marketPrice, printing, sku, stockMovement,
 } from "@/db/schema";
 import { getGame } from "@/games";
-import { priceFor } from "@/pricing/price";
 
 /** Shown to staff as-is; anything else is treated as a bug. */
 export class InventoryError extends Error {}
@@ -83,7 +82,7 @@ export async function commitBatch(db: Db, staffId: string, batchId: number, tota
     const batch = await lockDraft(tx as Db, batchId, "update");
     const lines = await tx.select({
       line: intakeLine, number: printing.collectorNumber, set: cardSet.code,
-      prices: { nm: marketPrice.nm, lp: marketPrice.lp, mp: marketPrice.mp, hp: marketPrice.hp },
+      price: marketPrice.price,
     }).from(intakeLine)
       .leftJoin(marketPrice, and(eq(marketPrice.printingId, intakeLine.printingId), eq(marketPrice.finish, intakeLine.finish)))
       .innerJoin(printing, eq(printing.id, intakeLine.printingId))
@@ -108,11 +107,7 @@ export async function commitBatch(db: Db, staffId: string, batchId: number, tota
     }
 
     const costs = totalCost == null ? null
-      : allocateCost(totalCost, lines.map(({ line, prices }) => ({
-        quantity: line.quantity,
-        // Damaged cards have no market price; the lowest grade is the closest guide to their share.
-        market: priceFor(prices, line.condition === "DMG" ? "HP" : line.condition),
-      })));
+      : allocateCost(totalCost, lines.map(({ line, price }) => ({ quantity: line.quantity, market: price === null ? null : Number(price) })));
     const moves = lines.map(({ line }, i) => ({
       skuId: ids.get(key(line))!, locationId: line.locationId, delta: line.quantity, reason: "intake" as const,
       batchId, unitCost: costs ? costs[i].toFixed(4) : null, staffId,

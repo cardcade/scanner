@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, useTransition, type KeyboardEvent } from "
 import type { Finish } from "@/games/types";
 import type { Place } from "@/inventory/locations";
 import type { SearchResult } from "@/inventory/search";
-import { priceFor, showPrice } from "@/pricing/price";
+import { showPrice } from "@/pricing/price";
 import { addLine, commitBatch, removeLine } from "../../actions";
 
 const CONDITIONS = [
@@ -143,7 +143,7 @@ export function Entry({ batchId, gameId, finishes, languages, places, startAt }:
             <fieldset><legend>Finish <kbd>F</kbd></legend>
               {picked.finishes.map((f) => (
                 <button type="button" key={f.code} aria-pressed={f.code === finish} onClick={() => { setWantedFinish(f.code); panel.current?.focus(); }}>
-                  {finishes.find((x) => x.code === f.code)?.name ?? f.code} <small>{showPrice(priceFor(f.prices, condition))}</small>
+                  {finishes.find((x) => x.code === f.code)?.name ?? f.code} <small>{showPrice(f.price)}</small>
                 </button>))}
             </fieldset>
             <fieldset><legend>Condition</legend>

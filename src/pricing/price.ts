@@ -1,12 +1,2 @@
-import type { Condition } from "@/db/schema";
-
-/** Market prices for one finish of a card. */
-export type Prices = { nm: string; lp: string | null; mp: string | null; hp: string | null };
-
-/** The market has no price for damaged cards, so those show none. */
-export function priceFor(prices: Prices | null | undefined, condition: Condition): number | null {
-  if (!prices || condition === "DMG") return null;
-  const value = { NM: prices.nm, LP: prices.lp, MP: prices.mp, HP: prices.hp }[condition];
-  return value === null ? null : Number(value);
-}
-export const showPrice = (value: number | null) => (value === null ? "No price" : `$${value.toFixed(2)}`);
+/** Every condition uses the Near Mint market price; `null` means the market has none. */
+export const showPrice = (price: string | null | undefined) => (price ? `$${Number(price).toFixed(2)}` : "No price");
