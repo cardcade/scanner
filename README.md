@@ -69,3 +69,6 @@ grades are shown as LP, MP and HP. They publish no price for damaged cards.
 
 Stock changes only by adding a row to `stock_movement`. The database then updates `stock_level` itself,
 refuses to go below zero, and refuses to edit the log.
+
+
+Times to force a commit: 1
