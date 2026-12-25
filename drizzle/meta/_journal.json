@@ -50,6 +50,13 @@
       "when": 1798209472923,
       "tag": "0006_login_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798212556855,
+      "tag": "0007_one_price",
+      "breakpoints": true
     }
   ]
 }

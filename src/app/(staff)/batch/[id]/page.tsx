@@ -5,8 +5,7 @@ import { getDb } from "@/db";
 import { card, cardSet, intakeBatch, intakeLine, marketPrice, printing } from "@/db/schema";
 import { getGame } from "@/games";
 import { listLocations } from "@/inventory/locations";
-import { marketPrices } from "@/inventory/search";
-import { priceFor, showPrice } from "@/pricing/price";
+import { showPrice } from "@/pricing/price";
 import { priceStatus } from "@/pricing/update";
 import { requireStaff } from "@/staff";
 import { Commit, Entry, RemoveLine } from "./entry";
@@ -22,7 +21,7 @@ export default async function Batch({ params }: { params: Promise<{ id: string }
     db.select({
       id: intakeLine.id, name: card.name, altName: printing.altName, set: cardSet.code, number: printing.collectorNumber,
       finish: intakeLine.finish, condition: intakeLine.condition, language: intakeLine.language,
-      quantity: intakeLine.quantity, locationId: intakeLine.locationId, prices: marketPrices,
+      quantity: intakeLine.quantity, locationId: intakeLine.locationId, price: marketPrice.price,
     }).from(intakeLine)
       .innerJoin(printing, eq(printing.id, intakeLine.printingId))
       .innerJoin(card, eq(card.id, printing.cardId))
@@ -35,7 +34,7 @@ export default async function Batch({ params }: { params: Promise<{ id: string }
   const game = getGame(batch.gameId);
   const draft = batch.status === "draft";
   const count = lines.reduce((s, l) => s + l.quantity, 0);
-  const value = lines.reduce((s, l) => s + l.quantity * (priceFor(l.prices, l.condition) ?? 0), 0);
+  const value = lines.reduce((s, l) => s + l.quantity * Number(l.price ?? 0), 0);
   // Carry on where this batch left off; otherwise start at an actual box, not the room it is in.
   const startAt = lines[0]?.locationId ?? (places.find((p) => !places.some((o) => o.path.startsWith(`${p.path} > `))) ?? places[0])?.id;
   const path = new Map(places.map((p) => [p.id, p.path]));
@@ -57,7 +56,7 @@ export default async function Batch({ params }: { params: Promise<{ id: string }
               <td className="num">{l.quantity}</td><td>{l.altName ? `${l.altName} (${l.name})` : l.name}</td>
               <td>{l.set.toUpperCase()} {l.number}</td><td>{game.finishes.find((f) => f.code === l.finish)?.name}</td>
               <td>{l.condition}</td><td>{l.language.toUpperCase()}</td><td>{path.get(l.locationId)}</td>
-              <td className="num">{showPrice(priceFor(l.prices, l.condition))}</td>
+              <td className="num">{showPrice(l.price)}</td>
               {draft && <td><RemoveLine batchId={id} lineId={l.id} name={l.name} /></td>}
             </tr>))}</tbody>
         </table>)}

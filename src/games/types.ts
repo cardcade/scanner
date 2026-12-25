@@ -10,9 +10,10 @@ export type SyncOptions = {
   log: (message: string) => void;
 };
 
-/** One finish of one printing, identified by the catalog's source ID. */
-export type PriceRow = { sourceId: string; finish: string; nm: string; lp: string | null; mp: string | null; hp: string | null };
-export type PriceList = { listDate: string; rows: PriceRow[] };
+/** The Near Mint price of one finish of one printing, identified by the catalog's source ID. */
+export type PriceRow = { sourceId: string; finish: string; price: string };
+/** `partial`: the source leaves some cards out, so those keep their last price instead of losing it. */
+export type PriceList = { listDate: string; rows: PriceRow[]; partial?: boolean };
 
 /** Everything the shared inventory code needs to know about a game. */
 export type GameModule = {
@@ -26,5 +27,11 @@ export type GameModule = {
   /** Refreshes card data. Must be safe to run again at any time. */
   sync(db: Db, options: SyncOptions): Promise<void>;
   /** Where market prices come from, if anywhere. */
-  prices?: { source: string; load(file?: string): Promise<PriceList> };
+  prices?: {
+    source: string;
+    /** Today's prices; must work from the online app. */
+    load(): Promise<PriceList>;
+    /** The source's own complete list, from the internet or a downloaded file. */
+    fullList(file?: string): Promise<PriceList>;
+  };
 };

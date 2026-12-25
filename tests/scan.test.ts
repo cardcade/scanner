@@ -81,7 +81,7 @@ test("a new card on top is added right away, weak matches need two looks", () =>
 });
 
 test("chooses a version by set, then finish, then newest", () => {
-  const v = (id: number, set: string, ...codes: string[]) => ({ id, set, finishes: codes.map((code) => ({ code, prices: null })) }) as SearchResult;
+  const v = (id: number, set: string, ...codes: string[]) => ({ id, set, finishes: codes.map((code) => ({ code, price: null })) }) as SearchResult;
   const all = [v(1, "new", "nonfoil"), v(2, "mid", "nonfoil", "foil"), v(3, "old", "foil")];
   expect(chooseVersion(all, [], "nonfoil")).toMatchObject({ card: { id: 1 }, unsure: true });
   expect(chooseVersion(all, [], "foil")).toMatchObject({ card: { id: 2 }, unsure: true });

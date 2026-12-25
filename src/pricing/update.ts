@@ -6,29 +6,28 @@ import { getGame } from "@/games";
 const STALE_HOURS = 12;
 
 /** Replaces a game's prices with today's list, all at once: staff never see half an update. */
-export async function updatePrices(db: Db, gameId: string, options: { file?: string; log?: (m: string) => void } = {}) {
+export async function updatePrices(db: Db, gameId: string, options: { full?: boolean; file?: string; log?: (m: string) => void } = {}) {
   const { prices } = getGame(gameId);
   if (!prices) throw new Error(`${gameId} has no price source yet`);
-  const { listDate, rows } = await prices.load(options.file);
+  const { listDate, rows, partial } = await (options.full || options.file ? prices.fullList(options.file) : prices.load());
   const result = await db.transaction(async (tx) => {
-    await tx.execute(sql`create temp table new_price (source_id text, finish text, nm numeric, lp numeric, mp numeric, hp numeric) on commit drop`);
+    await tx.execute(sql`create temp table new_price (source_id text, finish text, price numeric) on commit drop`);
     for (let i = 0; i < rows.length; i += 20_000)
       await tx.execute(sql`insert into new_price select * from json_to_recordset(${JSON.stringify(rows.slice(i, i + 20_000))}::json)
-        as r("sourceId" text, finish text, nm numeric, lp numeric, mp numeric, hp numeric)`);
+        as r("sourceId" text, finish text, price numeric)`);
     await tx.execute(sql`create temp table matched on commit drop as
-      select p.id printing_id, f.finish, n.nm, n.lp, n.mp, n.hp from new_price n
+      select p.id printing_id, f.finish, n.price from new_price n
       join printing p on p.game_id = ${gameId} and p.source_id = n.source_id
       join printing_finish f on f.printing_id = p.id and f.finish = n.finish`);
     const [{ now, before }] = await query<{ now: number; before: number }>(tx as Db, sql`select (select count(*)::int from matched) now,
       (select count(*)::int from market_price m join printing p on p.id = m.printing_id where p.game_id = ${gameId}) before`);
     // A broken or cut-off list must not wipe good prices.
     if (!now || now < before / 2) throw new Error(`The price list only covers ${now} of ${before} priced cards; keeping the old prices.`);
-    await tx.execute(sql`delete from market_price m using printing p where p.id = m.printing_id and p.game_id = ${gameId}
+    if (!partial) await tx.execute(sql`delete from market_price m using printing p where p.id = m.printing_id and p.game_id = ${gameId}
       and not exists (select 1 from matched x where x.printing_id = m.printing_id and x.finish = m.finish)`);
     // Only touches prices that changed, so daily updates do not make the database grow.
-    await tx.execute(sql`insert into market_price as m (printing_id, finish, nm, lp, mp, hp) select * from matched
-      on conflict (printing_id, finish) do update set nm = excluded.nm, lp = excluded.lp, mp = excluded.mp, hp = excluded.hp
-      where (m.nm, m.lp, m.mp, m.hp) is distinct from (excluded.nm, excluded.lp, excluded.mp, excluded.hp)`);
+    await tx.execute(sql`insert into market_price as m (printing_id, finish, nm) select * from matched
+      on conflict (printing_id, finish) do update set nm = excluded.nm where m.nm <> excluded.nm`);
     const done = { source: prices.source, listDate, finishedAt: new Date() };
     await tx.insert(priceUpdate).values({ gameId, ...done }).onConflictDoUpdate({ target: priceUpdate.gameId, set: done });
     return now;

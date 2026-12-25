@@ -2,18 +2,15 @@ import { and, desc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
 import type { Db } from "@/db";
 import { card, cardSet, marketPrice, printing, printingFinish } from "@/db/schema";
 import { getGame } from "@/games";
-import type { Prices } from "@/pricing/price";
 import { searchText } from "@/games/text";
 
 export type SearchResult = {
   id: number; name: string; altName: string | null; set: string; setName: string; number: string;
   rarity: string | null; language: string; image: string | null;
-  finishes: { code: string; prices: Prices | null }[];
+  finishes: { code: string; price: string | null }[];
 };
 
 const LIMIT = 60;
-export const marketPrices = { nm: marketPrice.nm, lp: marketPrice.lp, mp: marketPrice.mp, hp: marketPrice.hp };
-
 /** Accepts "frc 21", "sol ring", or "sol ring frc". */
 export async function searchPrintings(db: Db, gameId: string, query: string): Promise<SearchResult[]> {
   const game = getGame(gameId);
@@ -63,13 +60,13 @@ async function run(db: Db, gameId: string, where: SQL, name: string): Promise<Se
   if (!rows.length) return [];
 
   const order = getGame(gameId).finishes.map((f) => f.code);
-  const finishes = await db.select({ id: printingFinish.printingId, code: printingFinish.finish, prices: marketPrices })
+  const finishes = await db.select({ id: printingFinish.printingId, code: printingFinish.finish, price: marketPrice.price })
     .from(printingFinish)
     .leftJoin(marketPrice, and(eq(marketPrice.printingId, printingFinish.printingId), eq(marketPrice.finish, printingFinish.finish)))
     .where(inArray(printingFinish.printingId, rows.map((r) => r.id)));
   return rows.map((r) => ({
     ...r,
-    finishes: finishes.filter((f) => f.id === r.id).map(({ code, prices }) => ({ code, prices }))
+    finishes: finishes.filter((f) => f.id === r.id).map(({ code, price }) => ({ code, price }))
       .sort((a, b) => order.indexOf(a.code) - order.indexOf(b.code)),
   }));
 }

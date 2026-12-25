@@ -17,10 +17,10 @@ const ask = async (label: string, secret = false) => {
 };
 const name = await ask("Name: ");
 const email = (await ask("Email: ")).toLowerCase();
-const password = await ask("Password (12+ characters): ", true);
+const password = await ask("Password (5+ characters): ", true);
 rl.close();
-if (!name || !email.includes("@") || password.length < 12) {
-  console.error("Need a name, an email, and a password of at least 12 characters.");
+if (!name || !email.includes("@") || password.length < 5) {
+  console.error("Need a name, an email, and a password of at least 5 characters.");
   process.exit(1);
 }
 const ctx = await getAuth().$context;

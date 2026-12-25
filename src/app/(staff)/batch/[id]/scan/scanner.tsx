@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Finish } from "@/games/types";
 import type { Place } from "@/inventory/locations";
 import type { SearchResult } from "@/inventory/search";
-import { priceFor, showPrice } from "@/pricing/price";
+import { showPrice } from "@/pricing/price";
 import { CARD_RATIO, GUIDE_HEIGHT, type Guide } from "@/scan/detect";
 import type { Match } from "@/scan/match";
 import { Tracker } from "@/scan/tracker";
@@ -30,7 +30,7 @@ type Props = {
   places: Place[]; startAt: number;
 };
 
-const price = (s: Scanned) => priceFor(s.card.finishes.find((f) => f.code === s.finish)?.prices, s.condition);
+const price = (s: Scanned) => s.card.finishes.find((f) => f.code === s.finish)?.price;
 
 export function Scanner({ batchId, title, gameId, finishes, languages, places, startAt }: Props) {
   const [state, setState] = useState<"off" | "starting" | "on">("off");
@@ -196,7 +196,7 @@ export function Scanner({ batchId, title, gameId, finishes, languages, places, s
   }
 
   const count = scanned.reduce((s, x) => s + x.quantity, 0);
-  const total = scanned.reduce((s, x) => s + x.quantity * (price(x) ?? 0), 0);
+  const total = scanned.reduce((s, x) => s + x.quantity * Number(price(x) ?? 0), 0);
   const finishName = (code: string) => finishes.find((f) => f.code === code)?.name ?? code;
 
   return (

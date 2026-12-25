@@ -1,5 +1,5 @@
 import type { GameModule } from "../types";
-import { cardKingdomPrices } from "./prices";
+import { cardKingdomPrices, mtgjsonPrices } from "./prices";
 import { syncScryfall } from "./sync";
 
 export const mtg: GameModule = {
@@ -26,5 +26,5 @@ export const mtg: GameModule = {
   normalizeCollectorNumber: (input) =>
     input.trim().split("/")[0].replace(/\*/g, "★").replace(/^0+(?=\d)/, ""),
   sync: syncScryfall,
-  prices: { source: "Card Kingdom", load: cardKingdomPrices },
+  prices: { source: "Card Kingdom", load: () => mtgjsonPrices(), fullList: cardKingdomPrices },
 };
