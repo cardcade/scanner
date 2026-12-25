@@ -1,0 +1,38 @@
+import { desc, eq, sql } from "drizzle-orm";
+import Link from "next/link";
+import { getDb } from "@/db";
+import { intakeBatch, user } from "@/db/schema";
+import { games } from "@/games";
+import { requireStaff } from "@/staff";
+import { createBatch } from "./actions";
+
+export default async function Batches() {
+  await requireStaff();
+  const batches = await getDb().select({
+    id: intakeBatch.id, source: intakeBatch.source, status: intakeBatch.status, createdAt: intakeBatch.createdAt,
+    gameId: intakeBatch.gameId, by: user.name,
+    cards: sql<number>`coalesce((select sum(l.quantity) from intake_line l where l.batch_id = ${intakeBatch.id}), 0)::int`,
+  }).from(intakeBatch).innerJoin(user, eq(user.id, intakeBatch.createdBy))
+    .orderBy(desc(eq(intakeBatch.status, "draft")), desc(intakeBatch.id)).limit(50);
+
+  return (
+    <>
+      <h1>Add cards</h1>
+      <form action={createBatch} className="row">
+        <label>Game<select name="gameId">{Object.values(games).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
+        <label>Where are these from?<input name="source" placeholder="Walk-in trade, opened box..." required maxLength={200} /></label>
+        <button>Start batch</button>
+      </form>
+      {batches.length === 0 ? <p className="muted">No batches yet. A batch is one pile of cards you enter together.</p> : (
+        <table>
+          <thead><tr><th>Batch</th><th>Game</th><th>Status</th><th className="num">Cards</th><th>Started by</th><th>Date</th></tr></thead>
+          <tbody>{batches.map((b) => (
+            <tr key={b.id}>
+              <td><Link href={`/batch/${b.id}`}>#{b.id} {b.source}</Link></td><td>{games[b.gameId]?.name}</td>
+              <td>{b.status === "draft" ? "In progress" : "In stock"}</td><td className="num">{b.cards}</td><td>{b.by}</td>
+              <td>{b.createdAt.toISOString().slice(0, 10)}</td>
+            </tr>))}</tbody>
+        </table>)}
+    </>
+  );
+}
