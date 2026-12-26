@@ -64,6 +64,20 @@
       "when": 1798271065284,
       "tag": "0008_sorted_boxes",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798287077992,
+      "tag": "0009_storage_rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798288316049,
+      "tag": "0010_location_labels",
+      "breakpoints": true
     }
   ]
 }

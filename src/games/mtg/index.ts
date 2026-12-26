@@ -1,11 +1,12 @@
 import type { GameModule } from "../types";
 import { cardKingdomPrices, mtgjsonPrices } from "./prices";
-import { mtgShelves } from "./shelf";
+import { loadTraits } from "./shelf";
 import { syncScryfall } from "./sync";
 
 export const mtg: GameModule = {
   id: "mtg",
   name: "Magic: The Gathering",
+  shortName: "Magic",
   finishes: [
     { code: "nonfoil", name: "Nonfoil", short: "NF" },
     { code: "foil", name: "Foil", short: "F" },
@@ -27,6 +28,7 @@ export const mtg: GameModule = {
   normalizeCollectorNumber: (input) =>
     input.trim().split("/")[0].replace(/\*/g, "★").replace(/^0+(?=\d)/, ""),
   sync: syncScryfall,
-  shelves: mtgShelves,
+  sortKeys: [{ code: "rarity", name: "Rarity" }, { code: "color", name: "Color" }, { code: "set", name: "Set" }],
+  traits: loadTraits,
   prices: { source: "Card Kingdom", load: () => mtgjsonPrices(), fullList: cardKingdomPrices },
 };

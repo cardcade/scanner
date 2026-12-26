@@ -15,6 +15,7 @@ Last updated 2026-12-26. Read this first when continuing on another computer.
 
 - Sorted boxes: the app places each card by rarity (box), color (column) and name. Staff mark a box full and the next one
   is created. Run `bun run db:migrate` (publishing does this by itself).
+- Storage rules staff can change, for the shop and per consignor; consignment owners with their own storage; deleting batches.
 
 ## To check
 - Confirm that Uncommon and Common cards are kept in separate boxes.
@@ -36,7 +37,10 @@ Last updated 2026-12-26. Read this first when continuing on another computer.
 ## Decisions
 - Use bun, not npm. Card data and stock live in Neon; the public browsing site is a separate project that reads Neon.
 - Selling belongs to the POS. The `sale` reason stays in the stock log so the POS can use it; this app never writes it.
-- A box has five columns, one per color. Multicolor, colorless and land cards have their own boxes per rarity.
+- A box has five columns, one per color. When color picks the column, multicolor, colorless and land cards get their own boxes.
+- Changing a storage rule never moves cards that are in stock; it applies to new cards and open batches.
+- `location.owner_id` says whose cards are there (null is the shop), so a sale's location tells the POS whom to pay.
+- Batches are hidden, not erased, when deleted (`status = 'deleted'`). Their stock is reversed with `correction` rows.
 - Staff do not choose locations. Cards from before sorted boxes stay where they were recorded.
 - Identical cards are counted; special cards get their own record.
 - Prices are Card Kingdom's, today's only, no history. Every condition uses the Near Mint price; special prices are manual.

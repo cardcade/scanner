@@ -24,7 +24,7 @@ export default async function StaffLayout({ children }: { children: ReactNode })
   return (
     <>
       <header className="bar">
-        <nav><Link href="/">Add cards</Link><Link href="/stock">Stock</Link><Link href="/locations">Locations</Link><Link href="/updates">Updates</Link></nav>
+        <nav><Link href="/">Add cards</Link><Link href="/stock">Stock</Link><Link href="/locations">Locations</Link><Link href="/consignment">Consignment</Link><Link href="/updates">Updates</Link></nav>
         <form action={signOut}><span>{staff.name}</span><button className="quiet">Sign out</button></form>
       </header>
       <main>{children}</main>
