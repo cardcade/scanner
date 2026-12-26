@@ -2,7 +2,7 @@ import { beforeEach, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import type { Db } from "@/db";
 import { location, printing, stockLevel } from "@/db/schema";
-import { mtgShelf } from "@/games/mtg/shelf";
+import { mtgTraits } from "@/games/mtg/shelf";
 import { syncScryfall } from "@/games/mtg/sync";
 import { putAwayList, setBoxFull } from "@/inventory/boxes";
 import { addLine, boxFullAt, commitBatch, createBatch, updateLine } from "@/inventory/intake";
@@ -91,7 +91,7 @@ test("lines placed by hand before sorted boxes still list, but have no box to fi
 });
 
 test("cards without exactly one color", () => {
-  const column = (over: object) => mtgShelf({ rarity: "common", colors: [], faces: null, typeLine: "Artifact", ...over }).column;
+  const column = (over: object) => mtgTraits({ rarity: "common", colors: [], faces: null, typeLine: "Artifact", set: "tst", setName: "Test Set", ...over }).color.name;
   expect(column({})).toBe("Colorless");
   expect(column({ typeLine: "Basic Land — Forest" })).toBe("Land");
   expect(column({ colors: ["G"], typeLine: "Land Creature — Forest Dryad" })).toBe("Green");

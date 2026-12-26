@@ -12,7 +12,7 @@ export default async function Scan({ params }: { params: Promise<{ id: string }>
   if (!Number.isInteger(id) || id < 1 || id > 2 ** 31 - 1) notFound();
   const db = getDb();
   const [batch] = await db.select().from(intakeBatch).where(eq(intakeBatch.id, id));
-  if (!batch) notFound();
+  if (!batch || batch.status === "deleted") notFound();
   if (batch.status !== "draft") redirect(`/batch/${id}`);
   const game = getGame(batch.gameId);
   return <Scanner batchId={id} title={batch.source} gameId={game.id} finishes={game.finishes} languages={game.languages} />;

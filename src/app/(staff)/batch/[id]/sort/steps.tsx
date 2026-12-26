@@ -5,11 +5,13 @@ import { BoxFull, Commit } from "../entry";
 export type Step = {
   id: number; quantity: number; title: string; printing: string; details: string; image: string | null;
   box: string; column: string | null;
+  /** "Box", "Binder" or "Folder"; null for cards placed by hand before sorted boxes. */
+  container: string | null;
 };
-type Props = { batchId: number; draft: boolean; steps: Step[]; startAt: number };
+type Props = { batchId: number; draft: boolean; consigned: boolean; steps: Step[]; startAt: number };
 
 /** Walks through the sorted pile one card at a time. */
-export function Steps({ batchId, draft, steps, startAt }: Props) {
+export function Steps({ batchId, draft, consigned, steps, startAt }: Props) {
   // Kept as a line, not a position, so it still points at the same card when the list changes.
   const [lineId, setLineId] = useState(startAt);
   const [done, setDone] = useState(false);
@@ -41,7 +43,7 @@ export function Steps({ batchId, draft, steps, startAt }: Props) {
         <>
           <h2>All {cards(steps)} cards have a place</h2>
           <div className="row"><button type="button" autoFocus onClick={back}>Back</button></div>
-          {draft && <Commit batchId={batchId} count={cards(steps)} />}
+          {draft && <Commit batchId={batchId} count={cards(steps)} consigned={consigned} />}
         </>
       ) : (
         <>
@@ -51,13 +53,13 @@ export function Steps({ batchId, draft, steps, startAt }: Props) {
             <div aria-live="polite">
               <h2>{step.quantity > 1 && `${step.quantity} × `}{step.title}</h2>
               <p className="muted">{step.printing}<br />{step.details}</p>
-              <p className="place"><span>Put in</span><strong>{step.box}</strong>{step.column && <strong>{step.column} column</strong>}</p>
+              <p className="place"><span>Put in</span><strong>{step.box}</strong>{step.column && <strong>{step.column}</strong>}</p>
             </div>
           </div>
           <div className="row">
             <button type="button" disabled={at === 0} onClick={back}>Back</button>
             <button type="button" className="primary" autoFocus onClick={next}>{at + 1 === steps.length ? "Finish" : "Next card"}</button>
-            {draft && step.column && <BoxFull batchId={batchId} lineId={step.id} name={step.title} box={step.box} />}
+            {draft && step.container && <BoxFull container={step.container} batchId={batchId} lineId={step.id} name={step.title} box={step.box} />}
           </div>
         </>)}
     </section>

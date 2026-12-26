@@ -4,8 +4,11 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { CONDITIONS } from "@/db/schema";
-import { setBoxFull as markBox } from "@/inventory/boxes";
+import { renameBox as nameBox, setBoxFull as markBox, setRule } from "@/inventory/boxes";
+import { CONTAINERS } from "@/inventory/containers";
+import { InventoryError } from "@/inventory/error";
 import * as intake from "@/inventory/intake";
+import { addOwner, renameOwner } from "@/inventory/owners";
 import { requireStaff } from "@/staff";
 
 export type Result = { error?: string };
@@ -22,15 +25,15 @@ async function attempt(work: () => Promise<unknown>): Promise<Result> {
     await work();
     return {};
   } catch (e) {
-    if (e instanceof intake.InventoryError) return { error: e.message };
+    if (e instanceof InventoryError) return { error: e.message };
     throw e;
   }
 }
 
 export async function createBatch(form: FormData) {
   const staff = await requireStaff();
-  const input = z.object({ gameId: z.string().max(40), source: z.string().trim().min(1).max(200) })
-    .parse({ gameId: form.get("gameId"), source: form.get("source") });
+  const input = z.object({ gameId: z.string().max(40), source: z.string().trim().min(1).max(200), ownerId: id.nullable() })
+    .parse({ gameId: form.get("gameId"), source: form.get("source"), ownerId: form.get("ownerId") || null });
   redirect(`/batch/${await intake.createBatch(getDb(), staff.id, input)}`);
 }
 
@@ -79,4 +82,39 @@ export async function setBoxFull(boxId: number, full: boolean) {
   await requireStaff();
   await markBox(getDb(), id.parse(boxId), z.boolean().parse(full));
   revalidatePath("/", "layout");
+}
+
+export async function renameBox(boxId: number, name: string): Promise<Result> {
+  await requireStaff();
+  const result = await attempt(() => nameBox(getDb(), id.parse(boxId), z.string().trim().max(60).parse(name)));
+  revalidatePath("/", "layout");
+  return result;
+}
+
+export async function deleteBatch(batchId: number): Promise<Result> {
+  const staff = await requireStaff();
+  const result = await attempt(() => intake.deleteBatch(getDb(), staff.id, id.parse(batchId)));
+  if (result.error) return result;
+  revalidatePath("/", "layout");
+  redirect("/");
+}
+
+/** Adds a consignor, or renames one. */
+export async function saveOwner(ownerId: number | null, _before: Result, form: FormData): Promise<Result> {
+  await requireStaff();
+  const name = z.string().max(100).parse(form.get("name")).trim();
+  if (!name) return { error: "Enter a name." };
+  const result = await attempt(() => (ownerId === null ? addOwner(getDb(), name) : renameOwner(getDb(), id.parse(ownerId), name)));
+  revalidatePath("/", "layout");
+  return result;
+}
+
+const ruleInput = z.object({ keys: z.array(z.string().max(40)).max(10), container: z.enum(CONTAINERS), separate: z.boolean() });
+
+/** Null goes back to the standard rule. */
+export async function saveRule(gameId: string, ownerId: number | null, rule: z.input<typeof ruleInput> | null): Promise<Result> {
+  await requireStaff();
+  const result = await attempt(() => setRule(getDb(), z.string().max(40).parse(gameId), id.nullable().parse(ownerId), ruleInput.nullable().parse(rule)));
+  revalidatePath("/", "layout");
+  return result;
 }

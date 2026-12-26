@@ -2,12 +2,13 @@ import { and, desc, eq } from "drizzle-orm";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getDb } from "@/db";
-import { card, cardSet, intakeBatch, intakeLine, marketPrice, printing } from "@/db/schema";
+import { card, cardSet, intakeBatch, intakeLine, marketPrice, owner, printing } from "@/db/schema";
 import { getGame } from "@/games";
 import { listLocations } from "@/inventory/locations";
 import { showPrice } from "@/pricing/price";
 import { priceStatus } from "@/pricing/update";
 import { requireStaff } from "@/staff";
+import { DeleteBatch } from "../../delete-batch";
 import { Commit, Entry, RemoveLine } from "./entry";
 
 export default async function Batch({ params }: { params: Promise<{ id: string }> }) {
@@ -16,8 +17,8 @@ export default async function Batch({ params }: { params: Promise<{ id: string }
   if (!Number.isInteger(id) || id < 1 || id > 2 ** 31 - 1) notFound();
   const db = getDb();
   const [batch] = await db.select().from(intakeBatch).where(eq(intakeBatch.id, id));
-  if (!batch) notFound();
-  const [lines, places, pricesFrom] = await Promise.all([
+  if (!batch || batch.status === "deleted") notFound();
+  const [lines, places, pricesFrom, [who]] = await Promise.all([
     db.select({
       id: intakeLine.id, name: card.name, altName: printing.altName, set: cardSet.code, number: printing.collectorNumber,
       finish: intakeLine.finish, condition: intakeLine.condition, language: intakeLine.language,
@@ -30,6 +31,7 @@ export default async function Batch({ params }: { params: Promise<{ id: string }
       .where(eq(intakeLine.batchId, id)).orderBy(desc(intakeLine.id)),
     listLocations(db),
     priceStatus(db, batch.gameId),
+    batch.ownerId === null ? [] : db.select().from(owner).where(eq(owner.id, batch.ownerId)),
   ]);
   const game = getGame(batch.gameId);
   const draft = batch.status === "draft";
@@ -40,7 +42,7 @@ export default async function Batch({ params }: { params: Promise<{ id: string }
   return (
     <>
       <h1>#{batch.id} {batch.source}</h1>
-      <p className="muted">{game.name} · {count} cards · ${value.toFixed(2)} market value
+      <p className="muted">{who && <><b>Consignment for {who.name}</b> · </>}{game.name} · {count} cards · ${value.toFixed(2)} market value
         {!draft && ` · in stock${batch.totalCost ? `, paid $${batch.totalCost}` : ""}`} · {pricesFrom}</p>
       <p className="row">
         {draft && <Link className="button" href={`/batch/${id}/scan`}>Scan with camera</Link>}
@@ -59,7 +61,8 @@ export default async function Batch({ params }: { params: Promise<{ id: string }
               {draft && <td><RemoveLine batchId={id} lineId={l.id} name={l.name} /></td>}
             </tr>))}</tbody>
         </table>)}
-      {draft && lines.length > 0 && <Commit batchId={id} count={count} />}
+      {draft && lines.length > 0 && <Commit batchId={id} count={count} consigned={batch.ownerId !== null} />}
+      <DeleteBatch batchId={id} name={batch.source} count={count} inStock={!draft} />
     </>
   );
 }

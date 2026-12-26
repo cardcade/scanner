@@ -22,7 +22,7 @@ To try it without Neon, run `bun run db:local` in one terminal and use the addre
 
 ## Entering cards
 
-1. **Add cards:** start a batch for each pile.
+1. **Add cards:** start a batch for each pile, and say whose cards they are: the shop's or a consignor's.
 2. Type `frc 21` or `sol ring`, use the arrow keys to choose, and press Enter.
 3. Then: `F` finish, `N` `L` `M` `H` `D` condition, digits for quantity, Enter to add, Esc to go back.
    Finish and condition stay the same for the next card. For `★` in a number, type `*`.
@@ -30,17 +30,33 @@ To try it without Neon, run `bun run db:local` in one terminal and use the addre
    for the next card. If a card no longer fits, press **Box full before this**.
 5. **Put into stock** when the pile is done. Until then nothing counts as stock.
 
+**Delete batch** hides a batch for good. If it was in stock, its cards are taken out again with corrections in the stock log.
+That is refused once any of its cards have left stock.
+
 ## Where cards are kept
 
-The app decides: rarity picks the box, color picks the column, and cards are A-Z within a column, e.g.
-`Magic Rare & Mythic > Box 1 > Blue`. One batch therefore ends up in many places.
+The app decides, using a rule you can change under **Locations**. The standard rule: rarity picks the box, color picks the
+column, and cards are A-Z within a column, e.g. `Magic Rare & Mythic > Box 1 > Blue`. One batch therefore ends up in many places.
 
-- **Boxes:** Rare & Mythic, Uncommon, and Common, with columns White, Blue, Black, Red, Green.
-- **Other colors:** each rarity has separate boxes for Multicolor, Colorless and Land.
+- **Changing the rule:** choose what to sort by first, second and third (rarity, color, set), whether cards are kept in boxes,
+  binders or folders, and whether each value of the first has its own. Batches not in stock yet get new places. Cards in stock
+  stay where they are, and new cards start new boxes, so two ways of sorting never mix in one box.
+- **Rarities:** Rare & Mythic, Uncommon, and Common.
+- **Colors:** White, Blue, Black, Red, Green, Multicolor, Colorless and Land. When color picks the column, the last three get
+  separate boxes, because a box has five columns.
 - **Full boxes:** staff say when a box is full; the app then creates the next number. **Locations** can also mark a box
   full, or as having room again.
+- **Names:** **Rename** on the Locations page gives a box, binder or folder its own name, such as `Trade binder`. Clear the
+  name to go back to `Folder 1`.
 
-The rules for Magic are in `src/games/mtg/shelf.ts`.
+What counts as a rarity or color in Magic is in `src/games/mtg/shelf.ts`.
+
+## Consignment
+
+Add each owner under **Consignment**, then choose their name when starting a batch. Their cards are kept under their own name,
+e.g. `Ana (consignment) > Magic > Folder 1 > Common, Red`, and never share a box, binder or folder with anyone else's.
+The standard is one folder in the shop's sorting order; each owner's page can change that. **Stock** can show one owner's cards.
+Consigned batches have no "total paid", because the shop does not buy the cards.
 
 ## Selling
 
@@ -87,7 +103,7 @@ database `DATABASE_URL` in `.env` points to.
 - `src/db/schema/inventory.ts`: SKUs, locations, batches and stock, the same for every game
 - `src/pricing/`: today's market prices
 - `src/games/`: one folder per game
-- `src/inventory/`: the only code here that changes stock; `boxes.ts` decides where cards go
+- `src/inventory/`: the only code here that changes stock; `rules.ts` and `boxes.ts` decide where cards go
 
 Stock changes only by adding a row to `stock_movement`. The database then updates `stock_level` itself,
 refuses to go below zero, and refuses to edit the log.

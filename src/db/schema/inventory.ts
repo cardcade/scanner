@@ -1,7 +1,8 @@
 import { sql } from "drizzle-orm";
 import {
-  type AnyPgColumn, boolean, check, foreignKey, index, integer, numeric, pgTable, primaryKey, text, timestamp, unique,
+  type AnyPgColumn, boolean, check, foreignKey, index, integer, numeric, pgTable, primaryKey, text, timestamp, unique, uniqueIndex,
 } from "drizzle-orm/pg-core";
+import type { Container } from "../../inventory/containers";
 import { user } from "./auth";
 import { game, printing, printingFinish } from "./catalog";
 
@@ -27,12 +28,41 @@ export const sku = pgTable("sku", {
   check("sku_condition", conditionCheck(t.condition)),
 ]);
 
+/** Someone whose cards the shop sells for them. Cards without an owner belong to the shop. */
+export const owner = pgTable("owner", {
+  id: integer().primaryKey().generatedAlwaysAsIdentity(),
+  name: text().notNull(),
+  createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("owner_name").on(sql`lower(${t.name})`)]);
+
+/** How cards are sorted, where staff changed it from the standard. No owner: the shop's own cards. */
+export const storageRule = pgTable("storage_rule", {
+  id: integer().primaryKey().generatedAlwaysAsIdentity(),
+  gameId: text().notNull().references(() => game.id),
+  ownerId: integer().references(() => owner.id),
+  /** The game's sort keys, most important first. The first two pick the box and column. */
+  keys: text().array().notNull(),
+  container: text().$type<Container>().notNull(),
+  /** Separate boxes for each value of the first key, instead of everything together. */
+  separate: boolean().notNull(),
+}, (t) => [
+  unique().on(t.gameId, t.ownerId).nullsNotDistinct(),
+  check("rule_keys", sql`cardinality(${t.keys}) >= 2`),
+  check("rule_container", sql`${t.container} in ('Box','Binder','Folder')`),
+]);
+
 export const location = pgTable("location", {
   id: integer().primaryKey().generatedAlwaysAsIdentity(),
   parentId: integer().references((): AnyPgColumn => location.id),
   name: text().notNull(),
-  /** Set on the numbered boxes that cards are sorted into; null for every other level. */
+  /** What staff call this box, binder or folder. Shown instead of `name`, which stays "Folder 1" to number the next one. */
+  label: text(),
+  /** Whose cards are kept here; null is the shop. Set on every level, so stock leads straight to its owner. */
+  ownerId: integer().references(() => owner.id),
+  /** Set on the numbered boxes, binders and folders that cards are sorted into; null for every other level. */
   boxNumber: integer(),
+  /** The first two sort keys used inside this box, so a changed rule starts new boxes instead of mixing. */
+  sortedBy: text(),
   /** Staff marked this box full, so new cards go to the next one. */
   full: boolean().notNull().default(false),
 }, (t) => [unique().on(t.parentId, t.name).nullsNotDistinct()]);
@@ -51,15 +81,20 @@ export const stockLevel = pgTable("stock_level", {
 export const intakeBatch = pgTable("intake_batch", {
   id: integer().primaryKey().generatedAlwaysAsIdentity(),
   gameId: text().notNull().references(() => game.id),
+  /** Whose cards these are, when on consignment; null is the shop. */
+  ownerId: integer().references(() => owner.id),
   source: text().notNull(), // who or where the cards came from
-  status: text().$type<"draft" | "committed">().notNull().default("draft"),
+  status: text().$type<"draft" | "committed" | "deleted">().notNull().default("draft"),
   totalCost: numeric({ precision: 12, scale: 2 }),
   createdBy: text().notNull().references(() => user.id),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   committedBy: text().references(() => user.id),
   committedAt: timestamp({ withTimezone: true }),
+  /** Deleted batches are hidden, not erased, because the stock log refers to them. */
+  deletedBy: text().references(() => user.id),
+  deletedAt: timestamp({ withTimezone: true }),
 }, (t) => [
-  check("batch_status", sql`${t.status} in ('draft','committed')`),
+  check("batch_status", sql`${t.status} in ('draft','committed','deleted')`),
   check("batch_cost", sql`${t.totalCost} >= 0`),
 ]);
 

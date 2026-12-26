@@ -178,19 +178,19 @@ export function RemoveLine({ batchId, lineId, name }: { batchId: number; lineId:
     onClick={() => start(async () => { const { error } = await removeLine(batchId, lineId); if (error) alert(error); })}>Remove</button>;
 }
 
-export function BoxFull({ batchId, lineId, name, box }: { batchId: number; lineId: number; name: string; box: string }) {
+export function BoxFull({ batchId, lineId, name, box, container }: { batchId: number; lineId: number; name: string; box: string; container: string }) {
   const [busy, start] = useTransition();
   return <button className="quiet" disabled={busy} aria-label={`${box} is full before ${name}`}
     onClick={() => {
-      if (!confirm(`Is ${box} full? ${name} and the cards after it will go into the next box.`)) return;
+      if (!confirm(`Is ${box} full? ${name} and the cards after it will go into the next ${container.toLowerCase()}.`)) return;
       start(async () => {
         try { const { error } = await boxFullAt(batchId, lineId); if (error) alert(error); }
         catch { alert("Could not confirm. Reload the page to see whether it went through."); }
       });
-    }}>Box full before this</button>;
+    }}>{container} full before this</button>;
 }
 
-export function Commit({ batchId, count }: { batchId: number; count: number }) {
+export function Commit({ batchId, count, consigned }: { batchId: number; count: number; consigned: boolean }) {
   const [cost, setCost] = useState("");
   const [error, setError] = useState("");
   const [busy, start] = useTransition();
@@ -203,9 +203,9 @@ export function Commit({ batchId, count }: { batchId: number; count: number }) {
         catch { setError("Could not confirm. Reload the page to see whether it went through."); }
       });
     }}>
-      <label>Total paid (optional)<input value={cost} onChange={(e) => setCost(e.target.value)} inputMode="decimal" placeholder="125.50" /></label>
+      {!consigned && <label>Total paid (optional)<input value={cost} onChange={(e) => setCost(e.target.value)} inputMode="decimal" placeholder="125.50" /></label>}
       <button className="primary" disabled={busy}>Put {count} cards into stock</button>
-      <p className="muted">The amount is split across the cards by market value.</p>
+      {!consigned && <p className="muted">The amount is split across the cards by market value.</p>}
       {error && <p className="error" role="alert">{error}</p>}
     </form>
   );

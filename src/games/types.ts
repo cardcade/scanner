@@ -16,15 +16,19 @@ export type PriceRow = { sourceId: string; finish: string; price: string };
 export type PriceList = { listDate: string; rows: PriceRow[]; partial?: boolean };
 
 /**
- * Where a card is kept. `box` is a row of numbered boxes ("Magic Rare & Mythic") and must differ between games;
- * `column` is the strip inside the box ("Blue"). `order` sorts boxes, then columns, the way staff sort a pile.
+ * One thing cards can be sorted by, e.g. the color Blue. `order` sorts the values; equal ones sort by name.
+ * `apart`: this value does not fit the usual columns, so those cards get boxes of their own with this label.
  */
-export type Shelf = { box: string; column: string; order: [box: number, column: number] };
+export type Trait = { name: string; order: number; apart?: string };
+/** A trait for every sort key of the game. */
+export type Traits = Record<string, Trait>;
 
 /** Everything the shared inventory code needs to know about a game. */
 export type GameModule = {
   id: string;
   name: string;
+  /** Starts the name of every box, so it must differ between games. */
+  shortName: string;
   finishes: Finish[];
   /** First one is the default. */
   languages: { code: string; name: string }[];
@@ -32,8 +36,10 @@ export type GameModule = {
   normalizeCollectorNumber(input: string): string;
   /** Refreshes card data. Must be safe to run again at any time. */
   sync(db: Db, options: SyncOptions): Promise<void>;
-  /** Where each printing is kept; every ID must get an answer. */
-  shelves(db: Db, printingIds: number[]): Promise<Map<number, Shelf>>;
+  /** What staff can sort by. The first two are the standard rule: the first picks the box, the second the column. */
+  sortKeys: { code: string; name: string }[];
+  /** The sort values of each printing; every ID must get an answer. */
+  traits(db: Db, printingIds: number[]): Promise<Map<number, Traits>>;
   /** Where market prices come from, if anywhere. */
   prices?: {
     source: string;
