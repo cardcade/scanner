@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, useTransition, type KeyboardEvent } from "
 import type { Finish } from "@/games/types";
 import type { SearchResult } from "@/inventory/search";
 import { showPrices } from "@/pricing/price";
+import { Coin } from "../../../coin";
 import { addLine, boxFullAt, commitBatch, removeLine } from "../../actions";
 
 const CONDITIONS = [
@@ -18,7 +19,7 @@ export function Entry({ batchId, gameId, finishes, languages }: Props) {
   const [found, setFound] = useState<{ query: string; results: SearchResult[] }>({ query: "", results: [] });
   const [cursor, setCursor] = useState(0);
   const [picked, setPicked] = useState<SearchResult | null>(null);
-  const [message, setMessage] = useState<{ text: string; bad?: boolean } | null>(null);
+  const [message, setMessage] = useState<{ text: string; bad?: boolean; added?: number } | null>(null);
   const [saving, startSaving] = useTransition();
   const busy = useRef(false);
   const enterWhenReady = useRef(false);
@@ -87,7 +88,7 @@ export function Entry({ batchId, gameId, finishes, languages }: Props) {
       try {
         const { error } = await addLine({ batchId, printingId: picked.id, finish, condition, language, quantity: count });
         if (error) return setMessage({ text: error, bad: true });
-        setMessage({ text: `Added ${count} × ${picked.name} (${picked.set.toUpperCase()} ${picked.number}, ${finishes.find((f) => f.code === finish)?.name}, ${condition})` });
+        setMessage({ text: `Added ${count} × ${picked.name} (${picked.set.toUpperCase()} ${picked.number}, ${finishes.find((f) => f.code === finish)?.name}, ${condition})`, added: Date.now() });
         if (picked.language !== languages[0].code) setLanguage(languages[0].code);
         setQuery("");
         setPicked(null);
@@ -125,7 +126,7 @@ export function Entry({ batchId, gameId, finishes, languages }: Props) {
             onKeyDown={searchKey} placeholder="Set and number (frc 21) or name (sol ring)" autoFocus autoComplete="off" spellCheck={false} />
         </label>
       </div>
-      <p className={message?.bad ? "error" : "status"} role="status">{message?.text ?? " "}</p>
+      <p className={message?.bad ? "error" : "status"} role="status">{message?.added && <Coin key={message.added} size={22} flip />}{message?.text ?? " "}</p>
 
       {picked ? (
         <div className="panel" ref={panel} tabIndex={-1} onKeyDown={panelKey}>

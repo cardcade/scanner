@@ -9,6 +9,7 @@ import type { Match } from "@/scan/match";
 import { Tracker } from "@/scan/tracker";
 import { chooseVersion } from "@/scan/versions";
 import type { FromWorker } from "@/scan/worker";
+import { Coin } from "../../../../coin";
 import { addLine, removeLine, updateLine } from "../../../actions";
 
 const CONDITIONS = ["NM", "LP", "MP", "HP", "DMG"] as const;
@@ -207,7 +208,7 @@ export function Scanner({ batchId, title, gameId, finishes, languages }: Props) 
         {state !== "on" && <button className="primary" onClick={start} disabled={state === "starting"}>{state === "starting" ? "Starting..." : "Start camera"}</button>}
         {torch !== null && <button className="torch" aria-pressed={torch} onClick={toggleTorch}>Light</button>}
       </div>
-      <p className={message.bad ? "error" : "status"} role="status">{message.text}</p>
+      <p className={message.bad ? "error" : "status"} role="status">{flash > 0 && !message.bad && state === "on" && <Coin key={flash} size={22} flip />}{message.text}</p>
 
       <div className="chips" role="group" aria-label="Finish for new cards">
         {finishes.map((f) => <button key={f.code} aria-pressed={f.code === finish} onClick={() => setFinish(f.code)}>{f.name}</button>)}

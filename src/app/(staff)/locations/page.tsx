@@ -42,7 +42,7 @@ export default async function Locations() {
           <thead><tr><th className="num">Cards here</th><th>Location</th><th /><th /></tr></thead>
           <tbody>{places.map((p) => (
             <tr key={p.id}>
-              <td className="num">{count(p.path)}</td><td>{p.path}{p.label && <small> ({p.name})</small>}{p.full && " (full)"}</td>
+              <td className="num" data-label="Cards">{count(p.path)}</td><td>{p.path}{p.label && <small> ({p.name})</small>}{p.full && " (full)"}</td>
               <td>{p.boxNumber !== null && <RenameBox boxId={p.id} label={p.label} standard={p.name} />}</td>
               <td>{p.boxNumber !== null && <form action={setBoxFull.bind(null, p.id, !p.full)}><button className="quiet">{p.full ? "Has room again" : "Mark full"}</button></form>}</td>
             </tr>))}</tbody>

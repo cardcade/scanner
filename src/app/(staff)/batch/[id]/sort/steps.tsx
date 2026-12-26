@@ -1,5 +1,6 @@
 "use client";
 import { useState, type KeyboardEvent } from "react";
+import { Coin } from "../../../../coin";
 import { BoxFull, Commit } from "../entry";
 
 export type Step = {
@@ -41,6 +42,7 @@ export function Steps({ batchId, draft, consigned, steps, startAt }: Props) {
       <progress value={done ? steps.length : at} max={steps.length} aria-label="Put away so far" />
       {done ? (
         <>
+          <Coin size={72} flip />
           <h2>All {cards(steps)} cards have a place</h2>
           <div className="row"><button type="button" autoFocus onClick={back}>Back</button></div>
           {draft && <Commit batchId={batchId} count={cards(steps)} consigned={consigned} />}

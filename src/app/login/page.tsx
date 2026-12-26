@@ -1,12 +1,15 @@
 "use client";
 import { useState } from "react";
+import { Coin } from "../coin";
 
 export default function Login() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   return (
     <main className="login">
-      <h1>Card inventory</h1>
+      <Coin size={136} flip />
+      <h1>Cardcade</h1>
+      <p className="muted">Card inventory</p>
       <form method="post" onSubmit={async (e) => {
         e.preventDefault();
         setBusy(true); setError("");
@@ -23,7 +26,7 @@ export default function Login() {
         <label>Email<input name="email" type="email" autoComplete="username" required autoFocus /></label>
         <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
         {error && <p className="error" role="alert">{error}</p>}
-        <button disabled={busy}>Sign in</button>
+        <button className="primary" disabled={busy}>Sign in</button>
       </form>
     </main>
   );

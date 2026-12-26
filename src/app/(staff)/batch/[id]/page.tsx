@@ -55,10 +55,10 @@ export default async function Batch({ params }: { params: Promise<{ id: string }
           <thead><tr><th className="num">Qty</th><th>Card</th><th>Printing</th><th>Finish</th><th>Condition</th><th>Language</th><th>Location</th><th className="num">Sell each</th><th className="num">Buylist each</th>{draft && <th />}</tr></thead>
           <tbody>{lines.map((l) => (
             <tr key={l.id}>
-              <td className="num">{l.quantity}</td><td>{l.altName ? `${l.altName} (${l.name})` : l.name}</td>
+              <td className="num" data-label="Qty">{l.quantity}</td><td>{l.altName ? `${l.altName} (${l.name})` : l.name}</td>
               <td>{l.set.toUpperCase()} {l.number}</td><td>{game.finishes.find((f) => f.code === l.finish)?.name}</td>
-              <td>{l.condition}</td><td>{l.language.toUpperCase()}</td><td>{path.get(l.locationId)}</td>
-              <td className="num">{showPrice(l.price)}</td><td className="num">{showPrice(l.buyPrice)}</td>
+              <td>{l.condition}</td><td>{l.language.toUpperCase()}</td><td className="where">{path.get(l.locationId)}</td>
+              <td className="num" data-label="Sell">{showPrice(l.price)}</td><td className="num" data-label="Buylist">{showPrice(l.buyPrice)}</td>
               {draft && <td><RemoveLine batchId={id} lineId={l.id} name={l.name} /></td>}
             </tr>))}</tbody>
         </table>)}
