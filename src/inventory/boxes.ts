@@ -56,7 +56,7 @@ export async function putAwayList(db: Db, batchId: number) {
   const box = alias(location, "box");
   const rows = await db.select({
     id: intakeLine.id, gameId: intakeBatch.gameId, printingId: intakeLine.printingId, quantity: intakeLine.quantity,
-    name: card.name, altName: printing.altName, set: cardSet.code, number: printing.collectorNumber,
+    name: card.name, altName: printing.altName, image: printing.imageNormal, set: cardSet.code, setName: cardSet.name, number: printing.collectorNumber,
     finish: intakeLine.finish, condition: intakeLine.condition, language: intakeLine.language,
     locationId: intakeLine.locationId, column: location.name, boxId: box.id, boxNumber: box.boxNumber, full: box.full,
   }).from(intakeLine)
