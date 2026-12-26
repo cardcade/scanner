@@ -8,7 +8,7 @@ Stock, batches and search are shared, so they should not need changes. If they d
    `sync`, `sortKeys` (what staff can sort by, standard order first) and `traits` (each card's value for those keys). Register it in `src/games/index.ts`.
 3. **Sync:** fill the shared tables (`card_set`, `card`, `printing`, `printing_finish`, `external_id`)
    and your two tables. It must be safe to rerun and must never delete a printing; set `active = false`.
-4. **Prices (optional):** give the module a `prices` source that returns one row per printing and finish. Replacing
+4. **Prices (optional):** give the module a `prices` source that returns one row per printing and finish, with a sell and a buy price. Replacing
    the old prices and refreshing them is shared.
 5. Run `bun run db:migrate`, then `bun run sync <game>`.
 

@@ -74,10 +74,14 @@ Magic prices come from Card Kingdom. Only today's are kept: each update replaces
 The app fetches them by itself when someone opens it and they are over 12 hours old. The page does not wait; new prices
 show on the next page load once the download finishes. Every batch shows the date of its prices.
 
-Every condition shows the Near Mint price, damaged cards included.
+Every card shows two prices: **Sell**, what Card Kingdom sells it for, and **Buylist**, what it pays for one. No buylist price
+means Card Kingdom is not buying that card now, or the daily source left it out. What you paid for a batch is split by sell price.
+
+Every condition shows the Near Mint prices, damaged cards included.
 
 Card Kingdom refuses requests from Vercel, so the daily prices come through [MTGJSON](https://mtgjson.com), which republishes
-them every day. It leaves out a few percent; those cards keep their last price. To refresh them too, run
+them every day. It leaves out a few percent; those cards keep their last sell price but lose their
+buylist price, because an old one could make you overpay. To fill both in, run
 `bun run prices mtg --full` on the shop's computer now and then. It asks Card Kingdom directly and updates whichever
 database `DATABASE_URL` in `.env` points to.
 

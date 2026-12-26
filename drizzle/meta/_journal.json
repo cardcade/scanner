@@ -78,6 +78,13 @@
       "when": 1798288316049,
       "tag": "0010_location_labels",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798288985872,
+      "tag": "0011_buylist",
+      "breakpoints": true
     }
   ]
 }

@@ -11,28 +11,35 @@ export async function updatePrices(db: Db, gameId: string, options: { full?: boo
   if (!prices) throw new Error(`${gameId} has no price source yet`);
   const { listDate, rows, partial } = await (options.full || options.file ? prices.fullList(options.file) : prices.load());
   const result = await db.transaction(async (tx) => {
-    await tx.execute(sql`create temp table new_price (source_id text, finish text, price numeric) on commit drop`);
+    await tx.execute(sql`create temp table new_price (source_id text, finish text, price numeric, buy numeric) on commit drop`);
     for (let i = 0; i < rows.length; i += 20_000)
       await tx.execute(sql`insert into new_price select * from json_to_recordset(${JSON.stringify(rows.slice(i, i + 20_000))}::json)
-        as r("sourceId" text, finish text, price numeric)`);
+        as r("sourceId" text, finish text, price numeric, "buyPrice" numeric)`);
     await tx.execute(sql`create temp table matched on commit drop as
-      select p.id printing_id, f.finish, n.price from new_price n
+      select p.id printing_id, f.finish, n.price, n.buy from new_price n
       join printing p on p.game_id = ${gameId} and p.source_id = n.source_id
       join printing_finish f on f.printing_id = p.id and f.finish = n.finish`);
-    const [{ now, before }] = await query<{ now: number; before: number }>(tx as Db, sql`select (select count(*)::int from matched) now,
-      (select count(*)::int from market_price m join printing p on p.id = m.printing_id where p.game_id = ${gameId}) before`);
+    const [now] = await query<{ sell: number; buy: number }>(tx as Db, sql`select count(price)::int sell, count(buy)::int buy from matched`);
+    const [before] = await query<{ sell: number; buy: number }>(tx as Db, sql`select count(m.nm)::int sell, count(m.buy)::int buy
+      from market_price m join printing p on p.id = m.printing_id where p.game_id = ${gameId}`);
     // A broken or cut-off list must not wipe good prices.
-    if (!now || now < before / 2) throw new Error(`The price list only covers ${now} of ${before} priced cards; keeping the old prices.`);
-    if (!partial) await tx.execute(sql`delete from market_price m using printing p where p.id = m.printing_id and p.game_id = ${gameId}
-      and not exists (select 1 from matched x where x.printing_id = m.printing_id and x.finish = m.finish)`);
+    if (!now.sell || now.sell < before.sell / 2 || now.buy < before.buy / 2)
+      throw new Error(`The price list only covers ${now.sell} of ${before.sell} sell prices and ${now.buy} of ${before.buy} buy prices; keeping the old prices.`);
+    const missing = sql`from printing p where p.id = m.printing_id and p.game_id = ${gameId}
+      and not exists (select 1 from matched x where x.printing_id = m.printing_id and x.finish = m.finish)`;
+    // Cards the list leaves out: a partial list says nothing about their sell price, but their buy price is no longer known.
+    await tx.execute(sql`update market_price m set buy = null, nm = ${partial ? sql`m.nm` : sql`null`} ${missing}
+      ${partial ? sql`and m.buy is not null` : sql``}`);
     // Only touches prices that changed, so daily updates do not make the database grow.
-    await tx.execute(sql`insert into market_price as m (printing_id, finish, nm) select * from matched
-      on conflict (printing_id, finish) do update set nm = excluded.nm where m.nm <> excluded.nm`);
+    await tx.execute(sql`insert into market_price as m (printing_id, finish, nm, buy) select * from matched
+      on conflict (printing_id, finish) do update set nm = ${partial ? sql`coalesce(excluded.nm, m.nm)` : sql`excluded.nm`}, buy = excluded.buy
+      where (m.nm, m.buy) is distinct from (${partial ? sql`coalesce(excluded.nm, m.nm)` : sql`excluded.nm`}, excluded.buy)`);
+    await tx.execute(sql`delete from market_price where nm is null and buy is null`);
     const done = { source: prices.source, listDate, finishedAt: new Date() };
     await tx.insert(priceUpdate).values({ gameId, ...done }).onConflictDoUpdate({ target: priceUpdate.gameId, set: done });
     return now;
   });
-  options.log?.(`${result} ${prices.source} prices from ${listDate}`);
+  options.log?.(`${result.sell} ${prices.source} sell prices and ${result.buy} buylist prices from ${listDate}`);
 }
 
 async function query<T>(db: Db, q: ReturnType<typeof sql>) {

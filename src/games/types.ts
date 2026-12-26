@@ -10,9 +10,15 @@ export type SyncOptions = {
   log: (message: string) => void;
 };
 
-/** The Near Mint price of one finish of one printing, identified by the catalog's source ID. */
-export type PriceRow = { sourceId: string; finish: string; price: string };
-/** `partial`: the source leaves some cards out, so those keep their last price instead of losing it. */
+/**
+ * The Near Mint prices of one finish of one printing, identified by the catalog's source ID. `price` is what the store
+ * sells it for, `buyPrice` what it pays for one (its buylist). Null means the list has none.
+ */
+export type PriceRow = { sourceId: string; finish: string; price: string | null; buyPrice: string | null };
+/**
+ * `partial`: the source leaves some cards out, so those keep their last sell price. Buy prices are never kept: an old one
+ * could make staff pay too much for a card the store no longer wants.
+ */
 export type PriceList = { listDate: string; rows: PriceRow[]; partial?: boolean };
 
 /**

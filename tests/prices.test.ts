@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { eq, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import { marketPrice, priceUpdate, stockMovement } from "@/db/schema";
-import { choose, mtgjsonPrices, type Product, readProducts } from "@/games/mtg/prices";
+import { choose, mtgjsonPrices, mtgjsonRows, type Product, readProducts } from "@/games/mtg/prices";
 import { getGame } from "@/games";
 import { syncScryfall } from "@/games/mtg/sync";
 import { addLine, commitBatch, createBatch } from "@/inventory/intake";
@@ -17,7 +17,7 @@ import { bulkFile, rawCard, testDb } from "./helpers";
 
 let n = 0;
 const product = (scryfall_id: string, nm: string, over: object = {}) => ({
-  id: ++n, scryfall_id, edition: "Set", variation: "", is_foil: "false",
+  id: ++n, scryfall_id, edition: "Set", variation: "", is_foil: "false", price_buy: "0.00", qty_buying: 0,
   condition_values: { nm_price: nm }, ...over,
 });
 const list = (products: unknown[], date = "2026-12-25") => {
@@ -87,6 +87,30 @@ test("the daily source updates prices and keeps those it leaves out", async () =
   expect(await priceStatus(db, "mtg")).toBe("Card Kingdom prices from 2026-12-26");
   files["csv/cardIdentifiers.csv.gz"] = "changed\n";
   await expect(load()).rejects.toThrow(/changed format/);
+});
+
+const buying = (price_buy: string, qty_buying = 5) => ({ price_buy, qty_buying });
+
+test("the buylist price is kept apart, and only while the store is buying", async () => {
+  await updatePrices(db, "mtg", { file: list([product("a", "10.00", buying("6.00")), product("b", "5.00", buying("2.00", 0))]) });
+  expect((await find("aaa 1")).finishes[0]).toMatchObject({ price: "10.00", buyPrice: "6.00" });
+  expect((await find("aaa 2")).finishes[0]).toMatchObject({ price: "5.00", buyPrice: null });
+  // Bought but not sold today
+  await updatePrices(db, "mtg", { file: list([product("a", "0.00", buying("7.00")), product("b", "5.00")]) });
+  expect((await find("aaa 1")).finishes[0]).toMatchObject({ price: null, buyPrice: "7.00" });
+});
+
+test("a partial list keeps old sell prices but never old buylist prices", async () => {
+  await updatePrices(db, "mtg", { file: list([product("a", "10.00", buying("6.00")), product("a", "20.00", { is_foil: "true", ...buying("9.00") }), product("b", "5.00", buying("2.00"))]) });
+  const store = (retail: object, buylist: object) => ({ paper: { cardkingdom: { retail, buylist } } });
+  const rows = mtgjsonRows({ u1: store({ normal: { "2026-12-25": 1, "2026-12-26": 11 } }, { foil: { "2026-12-26": 9.5 } }), u2: store({ normal: { "2026-12-26": 6 } }, { normal: { "2026-12-26": 3 } }) },
+    new Map([["u1", "a"]]));
+  expect(rows).toEqual([{ sourceId: "a", finish: "nonfoil", price: "11.00", buyPrice: null }, { sourceId: "a", finish: "foil", price: null, buyPrice: "9.50" }]);
+  const { prices } = getGame("mtg"), real = prices!.load;
+  prices!.load = async () => ({ listDate: "2026-12-26", partial: true, rows: [...rows, { sourceId: "a", finish: "etched", price: "30.00", buyPrice: "12.00" }] });
+  try { await updatePrices(db, "mtg"); } finally { prices!.load = real; }
+  expect((await find("aaa 1")).finishes.map((f) => [f.code, f.price, f.buyPrice])).toEqual([["nonfoil", "11.00", null], ["foil", "20.00", "9.50"], ["etched", "30.00", "12.00"]]);
+  expect((await find("aaa 2")).finishes[0]).toMatchObject({ price: "5.00", buyPrice: null });
 });
 
 test("a broken list keeps the old prices", async () => {

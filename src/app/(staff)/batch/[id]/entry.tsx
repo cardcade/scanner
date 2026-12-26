@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, useTransition, type KeyboardEvent } from "react";
 import type { Finish } from "@/games/types";
 import type { SearchResult } from "@/inventory/search";
-import { showPrice } from "@/pricing/price";
+import { showPrices } from "@/pricing/price";
 import { addLine, boxFullAt, commitBatch, removeLine } from "../../actions";
 
 const CONDITIONS = [
@@ -136,7 +136,7 @@ export function Entry({ batchId, gameId, finishes, languages }: Props) {
             <fieldset><legend>Finish <kbd>F</kbd></legend>
               {picked.finishes.map((f) => (
                 <button type="button" key={f.code} aria-pressed={f.code === finish} onClick={() => { setWantedFinish(f.code); panel.current?.focus(); }}>
-                  {finishes.find((x) => x.code === f.code)?.name ?? f.code} <small>{showPrice(f.price)}</small>
+                  {finishes.find((x) => x.code === f.code)?.name ?? f.code} <small>{showPrices(f)}</small>
                 </button>))}
             </fieldset>
             <fieldset><legend>Condition</legend>
@@ -205,7 +205,7 @@ export function Commit({ batchId, count, consigned }: { batchId: number; count: 
     }}>
       {!consigned && <label>Total paid (optional)<input value={cost} onChange={(e) => setCost(e.target.value)} inputMode="decimal" placeholder="125.50" /></label>}
       <button className="primary" disabled={busy}>Put {count} cards into stock</button>
-      {!consigned && <p className="muted">The amount is split across the cards by market value.</p>}
+      {!consigned && <p className="muted">The amount is split across the cards by sell price.</p>}
       {error && <p className="error" role="alert">{error}</p>}
     </form>
   );

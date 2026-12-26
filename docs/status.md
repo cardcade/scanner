@@ -43,7 +43,8 @@ Last updated 2026-12-26. Read this first when continuing on another computer.
 - Batches are hidden, not erased, when deleted (`status = 'deleted'`). Their stock is reversed with `correction` rows.
 - Staff do not choose locations. Cards from before sorted boxes stay where they were recorded.
 - Identical cards are counted; special cards get their own record.
-- Prices are Card Kingdom's, today's only, no history. Every condition uses the Near Mint price; special prices are manual.
+- Prices are Card Kingdom's sell price and buylist price, today's only, no history. Every condition uses the Near Mint price; special prices are manual.
+- A buylist price missing from today's list is cleared, never kept: paying by an old one loses money.
 - Card Kingdom refuses requests from Vercel. Do not disguise the app to get around that.
 - Stock changes only by adding rows to `stock_movement`; database triggers keep the totals.
 - This app runs on port 3100 because the shop's POS uses 3000.

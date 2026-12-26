@@ -7,7 +7,7 @@ import { searchText } from "@/games/text";
 export type SearchResult = {
   id: number; name: string; altName: string | null; set: string; setName: string; number: string;
   rarity: string | null; language: string; image: string | null;
-  finishes: { code: string; price: string | null }[];
+  finishes: { code: string; price: string | null; buyPrice: string | null }[];
 };
 
 const LIMIT = 60;
@@ -60,13 +60,13 @@ async function run(db: Db, gameId: string, where: SQL, name: string): Promise<Se
   if (!rows.length) return [];
 
   const order = getGame(gameId).finishes.map((f) => f.code);
-  const finishes = await db.select({ id: printingFinish.printingId, code: printingFinish.finish, price: marketPrice.price })
+  const finishes = await db.select({ id: printingFinish.printingId, code: printingFinish.finish, price: marketPrice.price, buyPrice: marketPrice.buyPrice })
     .from(printingFinish)
     .leftJoin(marketPrice, and(eq(marketPrice.printingId, printingFinish.printingId), eq(marketPrice.finish, printingFinish.finish)))
     .where(inArray(printingFinish.printingId, rows.map((r) => r.id)));
   return rows.map((r) => ({
     ...r,
-    finishes: finishes.filter((f) => f.id === r.id).map(({ code, price }) => ({ code, price }))
+    finishes: finishes.filter((f) => f.id === r.id).map(({ code, price, buyPrice }) => ({ code, price, buyPrice }))
       .sort((a, b) => order.indexOf(a.code) - order.indexOf(b.code)),
   }));
 }

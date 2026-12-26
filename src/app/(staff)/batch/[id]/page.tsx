@@ -22,7 +22,7 @@ export default async function Batch({ params }: { params: Promise<{ id: string }
     db.select({
       id: intakeLine.id, name: card.name, altName: printing.altName, set: cardSet.code, number: printing.collectorNumber,
       finish: intakeLine.finish, condition: intakeLine.condition, language: intakeLine.language,
-      quantity: intakeLine.quantity, locationId: intakeLine.locationId, price: marketPrice.price,
+      quantity: intakeLine.quantity, locationId: intakeLine.locationId, price: marketPrice.price, buyPrice: marketPrice.buyPrice,
     }).from(intakeLine)
       .innerJoin(printing, eq(printing.id, intakeLine.printingId))
       .innerJoin(card, eq(card.id, printing.cardId))
@@ -36,13 +36,14 @@ export default async function Batch({ params }: { params: Promise<{ id: string }
   const game = getGame(batch.gameId);
   const draft = batch.status === "draft";
   const count = lines.reduce((s, l) => s + l.quantity, 0);
+  const buyValue = lines.reduce((s, l) => s + l.quantity * Number(l.buyPrice ?? 0), 0);
   const value = lines.reduce((s, l) => s + l.quantity * Number(l.price ?? 0), 0);
   const path = new Map(places.map((p) => [p.id, p.path]));
 
   return (
     <>
       <h1>#{batch.id} {batch.source}</h1>
-      <p className="muted">{who && <><b>Consignment for {who.name}</b> · </>}{game.name} · {count} cards · ${value.toFixed(2)} market value
+      <p className="muted">{who && <><b>Consignment for {who.name}</b> · </>}{game.name} · {count} cards · sells for ${value.toFixed(2)} · buylist ${buyValue.toFixed(2)}
         {!draft && ` · in stock${batch.totalCost ? `, paid $${batch.totalCost}` : ""}`} · {pricesFrom}</p>
       <p className="row">
         {draft && <Link className="button" href={`/batch/${id}/scan`}>Scan with camera</Link>}
@@ -51,13 +52,13 @@ export default async function Batch({ params }: { params: Promise<{ id: string }
       {draft && <Entry batchId={id} gameId={game.id} finishes={game.finishes} languages={game.languages} />}
       {lines.length > 0 && (
         <table>
-          <thead><tr><th className="num">Qty</th><th>Card</th><th>Printing</th><th>Finish</th><th>Condition</th><th>Language</th><th>Location</th><th className="num">Market each</th>{draft && <th />}</tr></thead>
+          <thead><tr><th className="num">Qty</th><th>Card</th><th>Printing</th><th>Finish</th><th>Condition</th><th>Language</th><th>Location</th><th className="num">Sell each</th><th className="num">Buylist each</th>{draft && <th />}</tr></thead>
           <tbody>{lines.map((l) => (
             <tr key={l.id}>
               <td className="num">{l.quantity}</td><td>{l.altName ? `${l.altName} (${l.name})` : l.name}</td>
               <td>{l.set.toUpperCase()} {l.number}</td><td>{game.finishes.find((f) => f.code === l.finish)?.name}</td>
               <td>{l.condition}</td><td>{l.language.toUpperCase()}</td><td>{path.get(l.locationId)}</td>
-              <td className="num">{showPrice(l.price)}</td>
+              <td className="num">{showPrice(l.price)}</td><td className="num">{showPrice(l.buyPrice)}</td>
               {draft && <td><RemoveLine batchId={id} lineId={l.id} name={l.name} /></td>}
             </tr>))}</tbody>
         </table>)}
