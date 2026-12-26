@@ -19,8 +19,8 @@ export default async function Consignment() {
           <thead><tr><th className="num">Cards in stock</th><th>Owner</th><th className="num">Sell value</th><th className="num">Buylist value</th><th /></tr></thead>
           <tbody>{owners.map((o) => (
             <tr key={o.id}>
-              <td className="num">{o.cards}</td><td><Link href={`/consignment/${o.id}`}>{o.name}</Link></td>
-              <td className="num">${o.value.toFixed(2)}</td><td className="num">${o.buyValue.toFixed(2)}</td><td><Link href={`/stock?owner=${o.id}`}>See cards</Link></td>
+              <td className="num" data-label="Cards">{o.cards}</td><td><Link href={`/consignment/${o.id}`}>{o.name}</Link></td>
+              <td className="num" data-label="Sell">${o.value.toFixed(2)}</td><td className="num" data-label="Buylist">${o.buyValue.toFixed(2)}</td><td><Link href={`/stock?owner=${o.id}`}>See cards</Link></td>
             </tr>))}</tbody>
         </table>)}
     </>

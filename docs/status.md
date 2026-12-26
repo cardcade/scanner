@@ -36,6 +36,8 @@ Last updated 2026-12-26. Read this first when continuing on another computer.
 
 ## Decisions
 - Use bun, not npm. Card data and stock live in Neon; the public browsing site is a separate project that reads Neon.
+- Look: an arcade cabinet in the colors of the shop's coin (`src/app/globals.css`), dark only. Orange is kept for the main
+  action, the selected choice and where a card goes.
 - Selling belongs to the POS. The `sale` reason stays in the stock log so the POS can use it; this app never writes it.
 - A box has five columns, one per color. When color picks the column, multicolor, colorless and land cards get their own boxes.
 - Changing a storage rule never moves cards that are in stock; it applies to new cards and open batches.

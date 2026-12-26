@@ -37,7 +37,7 @@ export default async function Stock({ searchParams }: { searchParams: Promise<{ 
       {rows.length === 0 ? <p className="muted">{query || whose ? "Nothing in stock matches." : "Nothing in stock yet."}</p> : (
         <table>
           <thead><tr><th>Card</th><th>SKU</th><th>Location</th><th className="num">Qty</th><th className="num">Sell each</th><th className="num">Buylist each</th></tr></thead>
-          <tbody>{rows.map((r) => <tr key={`${r.code}-${r.locationId}`}><td>{r.name}</td><td>{r.code}</td><td>{path.get(r.locationId)}</td><td className="num">{r.quantity}</td><td className="num">{showPrice(r.price)}</td><td className="num">{showPrice(r.buyPrice)}</td></tr>)}</tbody>
+          <tbody>{rows.map((r) => <tr key={`${r.code}-${r.locationId}`}><td>{r.name}</td><td>{r.code}</td><td className="where">{path.get(r.locationId)}</td><td className="num" data-label="Qty">{r.quantity}</td><td className="num" data-label="Sell">{showPrice(r.price)}</td><td className="num" data-label="Buylist">{showPrice(r.buyPrice)}</td></tr>)}</tbody>
         </table>)}
       {rows.length === 200 && <p className="muted">Showing the first 200. Search by name to narrow it down.</p>}
     </>

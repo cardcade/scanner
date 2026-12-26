@@ -49,7 +49,7 @@ export default async function Sort({ params, searchParams }: Props) {
                   <thead><tr><th className="num">Qty</th><th>Card</th><th>Column or section</th><th>Printing</th><th>Finish</th><th>Condition</th><th>Language</th></tr></thead>
                   <tbody>{cards.map((l) => (
                     <tr key={l.id}>
-                      <td className="num">{l.quantity}</td><td>{title(l)}</td><td>{l.boxId ? l.column : ""}</td>
+                      <td className="num" data-label="Qty">{l.quantity}</td><td>{title(l)}</td><td className="where">{l.boxId ? l.column : ""}</td>
                       <td>{l.set.toUpperCase()} {l.number}</td><td>{finish(l.finish)}</td>
                       <td>{l.condition}</td><td>{l.language.toUpperCase()}</td>
                     </tr>))}</tbody>

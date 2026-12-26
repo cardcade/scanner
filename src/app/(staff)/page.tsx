@@ -22,11 +22,11 @@ export default async function Batches() {
   return (
     <>
       <h1>Add cards</h1>
-      <form action={createBatch} className="row">
+      <form action={createBatch} className="row entry">
         <label>Game<select name="gameId">{Object.values(games).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
         <label>Whose cards?<select name="ownerId"><option value="">The shop&apos;s</option>{owners.map((o) => <option key={o.id} value={o.id}>{o.name} (consignment)</option>)}</select></label>
         <label>Where are these from?<input name="source" placeholder="Walk-in trade, opened box..." required maxLength={200} /></label>
-        <button>Start batch</button>
+        <button className="primary">Start batch</button>
       </form>
       {batches.length === 0 ? <p className="muted">No batches yet. A batch is one pile of cards you enter together.</p> : (
         <table>
@@ -34,7 +34,7 @@ export default async function Batches() {
           <tbody>{batches.map((b) => (
             <tr key={b.id}>
               <td><Link href={`/batch/${b.id}`}>#{b.id} {b.source}</Link></td><td>{b.owner ?? "Shop"}</td><td>{games[b.gameId]?.name}</td>
-              <td>{b.status === "draft" ? "In progress" : "In stock"}</td><td className="num">{b.cards}</td><td>{b.by}</td>
+              <td><span className="tag" data-on={b.status === "draft"}>{b.status === "draft" ? "In progress" : "In stock"}</span></td><td className="num" data-label="Cards">{b.cards}</td><td data-label="By">{b.by}</td>
               <td>{b.createdAt.toISOString().slice(0, 10)}</td>
               <td><DeleteBatch batchId={b.id} name={b.source} count={b.cards} inStock={b.status === "committed"} /></td>
             </tr>))}</tbody>

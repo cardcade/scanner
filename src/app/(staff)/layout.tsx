@@ -8,6 +8,8 @@ import { getDb } from "@/db";
 import { games } from "@/games";
 import { refreshPricesIfOld } from "@/pricing/update";
 import { requireStaff } from "@/staff";
+import { Coin } from "../coin";
+import { Nav } from "./nav";
 
 async function signOut() {
   "use server";
@@ -24,7 +26,8 @@ export default async function StaffLayout({ children }: { children: ReactNode })
   return (
     <>
       <header className="bar">
-        <nav><Link href="/">Add cards</Link><Link href="/stock">Stock</Link><Link href="/locations">Locations</Link><Link href="/consignment">Consignment</Link><Link href="/updates">Updates</Link></nav>
+        <Link href="/" className="brand"><Coin size={44} />Cardcade</Link>
+        <Nav />
         <form action={signOut}><span>{staff.name}</span><button className="quiet">Sign out</button></form>
       </header>
       <main>{children}</main>
