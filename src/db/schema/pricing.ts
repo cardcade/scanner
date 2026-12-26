@@ -5,7 +5,10 @@ import { game, printingFinish } from "./catalog";
 export const marketPrice = pgTable("market_price", {
   printingId: integer().notNull(),
   finish: text().notNull(),
-  price: numeric("nm", { precision: 12, scale: 2 }).notNull(),
+  /** What the store sells it for. */
+  price: numeric("nm", { precision: 12, scale: 2 }),
+  /** What the store pays for it (its buylist); null when it is not buying. */
+  buyPrice: numeric("buy", { precision: 12, scale: 2 }),
 }, (t) => [
   primaryKey({ columns: [t.printingId, t.finish] }),
   foreignKey({ columns: [t.printingId, t.finish], foreignColumns: [printingFinish.printingId, printingFinish.finish] }),

@@ -7,6 +7,8 @@ import type { PriceList, PriceRow } from "../types";
 
 export type Product = {
   id: number; scryfall_id: string | null; edition: string; variation: string; is_foil: string;
+  /** The buylist: what Card Kingdom pays, and how many it still wants. It lists a price even when it wants none. */
+  price_buy: string; qty_buying: number;
   condition_values: { nm_price: string };
 };
 
@@ -31,18 +33,24 @@ export async function mtgjsonPrices(open = (file: string) => get(`${MTGJSON}/${f
 }
 
 type Daily = Record<string, number>;
-type MtgjsonPrices = Record<string, { paper?: { cardkingdom?: { retail?: { normal?: Daily; foil?: Daily; etched?: Daily } } } }>;
+type ByFinish = { normal?: Daily; foil?: Daily; etched?: Daily };
+type MtgjsonPrices = Record<string, { paper?: { cardkingdom?: { retail?: ByFinish; buylist?: ByFinish } } }>;
+
+const latest = (days?: Daily) => {
+  const price = Object.entries(days ?? {}).sort().at(-1)?.[1];
+  return price && price > 0 ? price.toFixed(2) : null;
+};
 
 export function mtgjsonRows(data: MtgjsonPrices, ids: Map<string, string>): PriceRow[] {
   const rows = new Map<string, PriceRow>();
   for (const [uuid, { paper }] of Object.entries(data)) {
-    const sourceId = ids.get(uuid), retail = paper?.cardkingdom?.retail;
-    if (!sourceId || !retail) continue;
+    const sourceId = ids.get(uuid), store = paper?.cardkingdom;
+    if (!sourceId || !store) continue;
     for (const [name, finish] of [["normal", "nonfoil"], ["foil", "foil"], ["etched", "etched"]] as const) {
-      const latest = Object.entries(retail[name] ?? {}).sort().at(-1)?.[1];
+      const price = latest(store.retail?.[name]), buyPrice = latest(store.buylist?.[name]);
       // Both faces of a double-faced card share one Scryfall ID; the first is enough.
-      if (latest && latest > 0 && !rows.has(`${sourceId}|${finish}`))
-        rows.set(`${sourceId}|${finish}`, { sourceId, finish, price: latest.toFixed(2) });
+      if ((price || buyPrice) && !rows.has(`${sourceId}|${finish}`))
+        rows.set(`${sourceId}|${finish}`, { sourceId, finish, price, buyPrice });
     }
   }
   return [...rows.values()];
@@ -109,10 +117,11 @@ type Choice = { row: PriceRow; reprint: boolean; id: number };
 
 /** Keeps one listing per printing and finish. */
 export function choose(chosen: Map<string, Choice>, p: Product) {
-  const price = p.condition_values.nm_price;
-  if (!p.scryfall_id || !(Number(price) > 0)) return;
+  const price = Number(p.condition_values.nm_price) > 0 ? p.condition_values.nm_price : null;
+  const buyPrice = p.qty_buying > 0 && Number(p.price_buy) > 0 ? p.price_buy : null;
+  if (!p.scryfall_id || !(price || buyPrice)) return;
   const finish = p.is_foil !== "true" ? "nonfoil" : /etched/i.test(p.variation) ? "etched" : "foil";
-  const row = { sourceId: p.scryfall_id, finish, price };
+  const row = { sourceId: p.scryfall_id, finish, price, buyPrice };
   // A few List reprints are filed under the original card's ID; the original wins.
   const next = { row, reprint: p.edition.startsWith("Mystery Booster"), id: p.id };
   const key = `${row.sourceId}|${finish}`, now = chosen.get(key);

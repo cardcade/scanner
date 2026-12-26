@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Finish } from "@/games/types";
 import type { SearchResult } from "@/inventory/search";
-import { showPrice } from "@/pricing/price";
+import { showPrice, showPrices } from "@/pricing/price";
 import { CARD_RATIO, GUIDE_HEIGHT, type Guide } from "@/scan/detect";
 import type { Match } from "@/scan/match";
 import { Tracker } from "@/scan/tracker";
@@ -28,7 +28,7 @@ type Props = {
   batchId: number; title: string; gameId: string; finishes: Finish[]; languages: { code: string; name: string }[];
 };
 
-const price = (s: Scanned) => s.card.finishes.find((f) => f.code === s.finish)?.price;
+const prices = (s: Scanned) => s.card.finishes.find((f) => f.code === s.finish);
 
 export function Scanner({ batchId, title, gameId, finishes, languages }: Props) {
   const [state, setState] = useState<"off" | "starting" | "on">("off");
@@ -193,12 +193,12 @@ export function Scanner({ batchId, title, gameId, finishes, languages }: Props) 
   }
 
   const count = scanned.reduce((s, x) => s + x.quantity, 0);
-  const total = scanned.reduce((s, x) => s + x.quantity * Number(price(x) ?? 0), 0);
+  const total = (key: "price" | "buyPrice") => scanned.reduce((s, x) => s + x.quantity * Number(prices(x)?.[key] ?? 0), 0).toFixed(2);
   const finishName = (code: string) => finishes.find((f) => f.code === code)?.name ?? code;
 
   return (
     <div className="scan">
-      <div className="scanhead"><Link href={`/batch/${batchId}`}>Done</Link><span>{title}</span><b>{count} · ${total.toFixed(2)}</b></div>
+      <div className="scanhead"><Link href={`/batch/${batchId}`}>Done</Link><span>{title}</span><b>{count} · {showPrices({ price: total("price"), buyPrice: total("buyPrice") })}</b></div>
       <div className="camera" style={{ aspectRatio: `${VIEW.width} / ${VIEW.height}` }}>
         <video ref={video} playsInline muted />
         <div className="outline" key={flash} data-flash={flash > 0} style={{
@@ -230,7 +230,7 @@ export function Scanner({ batchId, title, gameId, finishes, languages }: Props) 
               {s.card.image ? <img src={s.card.image} alt="" width={44} height={61} /> : <span className="noimage" />}
               <span><b>{s.card.altName ?? s.card.name}</b><small>{s.card.set.toUpperCase()} {s.card.number} · {finishName(s.finish)} · {s.condition}</small>
                 {s.unsure && <small className="check">Check the set: {s.versions.length} versions look the same</small>}</span>
-              <span className="num">{showPrice(price(s))}<small>×{s.quantity}</small></span>
+              <span className="num">{showPrice(prices(s)?.price)}<small>Buylist {prices(s)?.buyPrice ? showPrice(prices(s)?.buyPrice) : "–"}</small><small>×{s.quantity}</small></span>
             </button>
             {open === s.lineId && (
               <div className="edit">

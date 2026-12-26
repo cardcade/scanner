@@ -14,7 +14,7 @@ export default async function Stock({ searchParams }: { searchParams: Promise<{ 
   const whose = typeof owner === "string" && /^(shop|[1-9]\d{0,8})$/.test(owner) ? owner : "";
   const db = getDb();
   const [rows, places, owners] = await Promise.all([
-    db.select({ code: sku.code, name: card.name, quantity: stockLevel.quantity, condition: sku.condition, price: marketPrice.price, locationId: stockLevel.locationId })
+    db.select({ code: sku.code, name: card.name, quantity: stockLevel.quantity, condition: sku.condition, price: marketPrice.price, buyPrice: marketPrice.buyPrice, locationId: stockLevel.locationId })
       .from(stockLevel)
       .innerJoin(sku, eq(sku.id, stockLevel.skuId))
       .innerJoin(location, eq(location.id, stockLevel.locationId))
@@ -36,8 +36,8 @@ export default async function Stock({ searchParams }: { searchParams: Promise<{ 
           {owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label><button>Search</button></form>
       {rows.length === 0 ? <p className="muted">{query || whose ? "Nothing in stock matches." : "Nothing in stock yet."}</p> : (
         <table>
-          <thead><tr><th>Card</th><th>SKU</th><th>Location</th><th className="num">Qty</th><th className="num">Market each</th></tr></thead>
-          <tbody>{rows.map((r) => <tr key={`${r.code}-${r.locationId}`}><td>{r.name}</td><td>{r.code}</td><td>{path.get(r.locationId)}</td><td className="num">{r.quantity}</td><td className="num">{showPrice(r.price)}</td></tr>)}</tbody>
+          <thead><tr><th>Card</th><th>SKU</th><th>Location</th><th className="num">Qty</th><th className="num">Sell each</th><th className="num">Buylist each</th></tr></thead>
+          <tbody>{rows.map((r) => <tr key={`${r.code}-${r.locationId}`}><td>{r.name}</td><td>{r.code}</td><td>{path.get(r.locationId)}</td><td className="num">{r.quantity}</td><td className="num">{showPrice(r.price)}</td><td className="num">{showPrice(r.buyPrice)}</td></tr>)}</tbody>
         </table>)}
       {rows.length === 200 && <p className="muted">Showing the first 200. Search by name to narrow it down.</p>}
     </>
