@@ -11,7 +11,6 @@ import { choose, mtgjsonPrices, type Product, readProducts } from "@/games/mtg/p
 import { getGame } from "@/games";
 import { syncScryfall } from "@/games/mtg/sync";
 import { addLine, commitBatch, createBatch } from "@/inventory/intake";
-import { addLocation } from "@/inventory/locations";
 import { searchPrintings } from "@/inventory/search";
 import { priceStatus, refreshPricesIfOld, updatePrices } from "@/pricing/update";
 import { bulkFile, rawCard, testDb } from "./helpers";
@@ -114,8 +113,8 @@ test("browsing refreshes old prices once, and waits after a failure", async () =
 
 test("cost is shared out by Near Mint price, whatever the condition", async () => {
   await updatePrices(db, "mtg", { file: list([product("a", "12.00")]) });
-  const batchId = await createBatch(db, "staff", { gameId: "mtg", source: "x" }), locationId = await addLocation(db, "Box");
-  const line = { batchId, printingId: (await find("aaa 1")).id, finish: "nonfoil", language: "en", quantity: 1, locationId };
+  const batchId = await createBatch(db, "staff", { gameId: "mtg", source: "x" });
+  const line = { batchId, printingId: (await find("aaa 1")).id, finish: "nonfoil", language: "en", quantity: 1 };
   await addLine(db, "staff", { ...line, condition: "NM" });
   await addLine(db, "staff", { ...line, condition: "DMG" });
   await commitBatch(db, "staff", batchId, 8);

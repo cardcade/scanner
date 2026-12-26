@@ -35,8 +35,6 @@ export default async function Batch({ params }: { params: Promise<{ id: string }
   const draft = batch.status === "draft";
   const count = lines.reduce((s, l) => s + l.quantity, 0);
   const value = lines.reduce((s, l) => s + l.quantity * Number(l.price ?? 0), 0);
-  // Carry on where this batch left off; otherwise start at an actual box, not the room it is in.
-  const startAt = lines[0]?.locationId ?? (places.find((p) => !places.some((o) => o.path.startsWith(`${p.path} > `))) ?? places[0])?.id;
   const path = new Map(places.map((p) => [p.id, p.path]));
 
   return (
@@ -44,10 +42,11 @@ export default async function Batch({ params }: { params: Promise<{ id: string }
       <h1>#{batch.id} {batch.source}</h1>
       <p className="muted">{game.name} · {count} cards · ${value.toFixed(2)} market value
         {!draft && ` · in stock${batch.totalCost ? `, paid $${batch.totalCost}` : ""}`} · {pricesFrom}</p>
-      {draft && places.length > 0 && <p><Link className="button" href={`/batch/${id}/scan`}>Scan with camera</Link></p>}
-      {draft && (places.length
-        ? <Entry batchId={id} gameId={game.id} finishes={game.finishes} languages={game.languages} places={places} startAt={startAt} />
-        : <p className="error">Add a location first, so the app knows where the cards go. <a href="/locations">Add location</a></p>)}
+      <p className="row">
+        {draft && <Link className="button" href={`/batch/${id}/scan`}>Scan with camera</Link>}
+        {lines.length > 0 && <Link className="button" href={`/batch/${id}/sort`}>Sort into boxes</Link>}
+      </p>
+      {draft && <Entry batchId={id} gameId={game.id} finishes={game.finishes} languages={game.languages} />}
       {lines.length > 0 && (
         <table>
           <thead><tr><th className="num">Qty</th><th>Card</th><th>Printing</th><th>Finish</th><th>Condition</th><th>Language</th><th>Location</th><th className="num">Market each</th>{draft && <th />}</tr></thead>

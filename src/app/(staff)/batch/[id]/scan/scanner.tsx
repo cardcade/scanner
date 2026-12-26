@@ -2,7 +2,6 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Finish } from "@/games/types";
-import type { Place } from "@/inventory/locations";
 import type { SearchResult } from "@/inventory/search";
 import { showPrice } from "@/pricing/price";
 import { CARD_RATIO, GUIDE_HEIGHT, type Guide } from "@/scan/detect";
@@ -27,12 +26,11 @@ type Scanned = {
 };
 type Props = {
   batchId: number; title: string; gameId: string; finishes: Finish[]; languages: { code: string; name: string }[];
-  places: Place[]; startAt: number;
 };
 
 const price = (s: Scanned) => s.card.finishes.find((f) => f.code === s.finish)?.price;
 
-export function Scanner({ batchId, title, gameId, finishes, languages, places, startAt }: Props) {
+export function Scanner({ batchId, title, gameId, finishes, languages }: Props) {
   const [state, setState] = useState<"off" | "starting" | "on">("off");
   const [message, setMessage] = useState<{ text: string; bad?: boolean }>({ text: "Lay a card inside the outline. It is added by itself." });
   const [scanned, setScanned] = useState<Scanned[]>([]);
@@ -43,7 +41,6 @@ export function Scanner({ batchId, title, gameId, finishes, languages, places, s
   const [finish, setFinish] = useState(finishes[0].code);
   const [condition, setCondition] = useState<(typeof CONDITIONS)[number]>("NM");
   const [language, setLanguage] = useState(languages[0].code);
-  const [locationId, setLocationId] = useState(startAt);
   const [setLock, setSetLock] = useState("");
 
   const video = useRef<HTMLVideoElement>(null);
@@ -92,7 +89,7 @@ export function Scanner({ batchId, title, gameId, finishes, languages, places, s
       }
       const { card } = choice;
       const { error, lineId } = await addLine({
-        batchId, printingId: card.id, finish: choice.finish, condition, quantity: 1, locationId,
+        batchId, printingId: card.id, finish: choice.finish, condition, quantity: 1,
         language: card.language !== languages[0].code ? card.language : language,
       });
       if (error || !lineId) throw new Error(error);
@@ -216,14 +213,13 @@ export function Scanner({ batchId, title, gameId, finishes, languages, places, s
         {finishes.map((f) => <button key={f.code} aria-pressed={f.code === finish} onClick={() => setFinish(f.code)}>{f.name}</button>)}
       </div>
       <details>
-        <summary>{condition} · {setLock.trim() ? `only ${setLock.toUpperCase()}` : "any set"} · {languages.find((l) => l.code === language)?.name} · {places.find((p) => p.id === locationId)?.path}</summary>
+        <summary>{condition} · {setLock.trim() ? `only ${setLock.toUpperCase()}` : "any set"} · {languages.find((l) => l.code === language)?.name}</summary>
       <div className="chips" role="group" aria-label="Condition for new cards">
         {CONDITIONS.map((c) => <button key={c} aria-pressed={c === condition} onClick={() => setCondition(c)}>{c}</button>)}
       </div>
       <div className="row">
         <label>Only these sets<input value={setLock} onChange={(e) => setSetLock(e.target.value)} placeholder="Any set" autoCapitalize="characters" autoComplete="off" /></label>
         <label>Language<select value={language} onChange={(e) => setLanguage(e.target.value)}>{languages.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}</select></label>
-        <label className="grow">Put in<select value={locationId} onChange={(e) => setLocationId(Number(e.target.value))}>{places.map((p) => <option key={p.id} value={p.id}>{p.path}</option>)}</select></label>
       </div>
       </details>
 

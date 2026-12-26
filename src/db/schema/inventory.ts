@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
-  type AnyPgColumn, check, foreignKey, index, integer, numeric, pgTable, primaryKey, text, timestamp, unique,
+  type AnyPgColumn, boolean, check, foreignKey, index, integer, numeric, pgTable, primaryKey, text, timestamp, unique,
 } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 import { game, printing, printingFinish } from "./catalog";
@@ -9,6 +9,7 @@ import { game, printing, printingFinish } from "./catalog";
 
 export const CONDITIONS = ["NM", "LP", "MP", "HP", "DMG"] as const;
 export type Condition = (typeof CONDITIONS)[number];
+/** "sale" is written by the POS, a separate project, when it processes an order. This app never sells. */
 export const REASONS = ["intake", "sale", "move", "correction"] as const;
 
 const conditionCheck = (col: AnyPgColumn) => sql`${col} in ('NM','LP','MP','HP','DMG')`;
@@ -30,6 +31,10 @@ export const location = pgTable("location", {
   id: integer().primaryKey().generatedAlwaysAsIdentity(),
   parentId: integer().references((): AnyPgColumn => location.id),
   name: text().notNull(),
+  /** Set on the numbered boxes that cards are sorted into; null for every other level. */
+  boxNumber: integer(),
+  /** Staff marked this box full, so new cards go to the next one. */
+  full: boolean().notNull().default(false),
 }, (t) => [unique().on(t.parentId, t.name).nullsNotDistinct()]);
 
 /** Current quantity. Maintained by a database trigger on stock_movement; never write to it directly. */
