@@ -26,8 +26,8 @@ To try it without Neon, run `bun run db:local` in one terminal and use the addre
 2. Type `frc 21` or `sol ring`, use the arrow keys to choose, and press Enter.
 3. Then: `F` finish, `N` `L` `M` `H` `D` condition, digits for quantity, Enter to add, Esc to go back.
    Finish and condition stay the same for the next card. For `★` in a number, type `*`.
-4. **Sort into boxes** shows the pile in shelf order and where each card goes. If a box has no room left, press
-   **Box full before this** on the first card that does not fit.
+4. **Sort into boxes** goes through the cards one by one, in shelf order, and shows the box and column for each. Press Enter
+   for the next card. If a card no longer fits, press **Box full before this**.
 5. **Put into stock** when the pile is done. Until then nothing counts as stock.
 
 ## Where cards are kept
