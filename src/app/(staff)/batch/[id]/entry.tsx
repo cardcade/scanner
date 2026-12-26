@@ -1,10 +1,9 @@
 "use client";
 import { useEffect, useRef, useState, useTransition, type KeyboardEvent } from "react";
 import type { Finish } from "@/games/types";
-import type { Place } from "@/inventory/locations";
 import type { SearchResult } from "@/inventory/search";
 import { showPrice } from "@/pricing/price";
-import { addLine, commitBatch, removeLine } from "../../actions";
+import { addLine, boxFullAt, commitBatch, removeLine } from "../../actions";
 
 const CONDITIONS = [
   { code: "NM", key: "n", name: "Near Mint" }, { code: "LP", key: "l", name: "Lightly Played" },
@@ -12,9 +11,9 @@ const CONDITIONS = [
   { code: "DMG", key: "d", name: "Damaged" },
 ] as const;
 
-type Props = { batchId: number; gameId: string; finishes: Finish[]; languages: { code: string; name: string }[]; places: Place[]; startAt: number };
+type Props = { batchId: number; gameId: string; finishes: Finish[]; languages: { code: string; name: string }[] };
 
-export function Entry({ batchId, gameId, finishes, languages, places, startAt }: Props) {
+export function Entry({ batchId, gameId, finishes, languages }: Props) {
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<{ query: string; results: SearchResult[] }>({ query: "", results: [] });
   const [cursor, setCursor] = useState(0);
@@ -27,7 +26,6 @@ export function Entry({ batchId, gameId, finishes, languages, places, startAt }:
   const [wantedFinish, setWantedFinish] = useState(finishes[0].code);
   const [condition, setCondition] = useState<(typeof CONDITIONS)[number]["code"]>("NM");
   const [language, setLanguage] = useState(languages[0].code);
-  const [locationId, setLocationId] = useState(startAt);
   const [quantity, setQuantity] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -87,7 +85,7 @@ export function Entry({ batchId, gameId, finishes, languages, places, startAt }:
     busy.current = true;
     startSaving(async () => {
       try {
-        const { error } = await addLine({ batchId, printingId: picked.id, finish, condition, language, quantity: count, locationId });
+        const { error } = await addLine({ batchId, printingId: picked.id, finish, condition, language, quantity: count });
         if (error) return setMessage({ text: error, bad: true });
         setMessage({ text: `Added ${count} × ${picked.name} (${picked.set.toUpperCase()} ${picked.number}, ${finishes.find((f) => f.code === finish)?.name}, ${condition})` });
         if (picked.language !== languages[0].code) setLanguage(languages[0].code);
@@ -125,11 +123,6 @@ export function Entry({ batchId, gameId, finishes, languages, places, startAt }:
         <label className="grow">Find a card
           <input ref={input} value={query} onChange={(e) => { setQuery(e.target.value); setPicked(null); enterWhenReady.current = false; }}
             onKeyDown={searchKey} placeholder="Set and number (frc 21) or name (sol ring)" autoFocus autoComplete="off" spellCheck={false} />
-        </label>
-        <label>Put in
-          <select value={locationId} onChange={(e) => { setLocationId(Number(e.target.value)); (picked ? panel : input).current?.focus(); }}>
-            {places.map((p) => <option key={p.id} value={p.id}>{p.path}</option>)}
-          </select>
         </label>
       </div>
       <p className={message?.bad ? "error" : "status"} role="status">{message?.text ?? " "}</p>
@@ -183,6 +176,18 @@ export function RemoveLine({ batchId, lineId, name }: { batchId: number; lineId:
   const [busy, start] = useTransition();
   return <button className="quiet" disabled={busy} aria-label={`Remove ${name}`}
     onClick={() => start(async () => { const { error } = await removeLine(batchId, lineId); if (error) alert(error); })}>Remove</button>;
+}
+
+export function BoxFull({ batchId, lineId, name, box }: { batchId: number; lineId: number; name: string; box: string }) {
+  const [busy, start] = useTransition();
+  return <button className="quiet" disabled={busy} aria-label={`${box} is full before ${name}`}
+    onClick={() => {
+      if (!confirm(`Is ${box} full? ${name} and the cards after it will go into the next box.`)) return;
+      start(async () => {
+        try { const { error } = await boxFullAt(batchId, lineId); if (error) alert(error); }
+        catch { alert("Could not confirm. Reload the page to see whether it went through."); }
+      });
+    }}>Box full before this</button>;
 }
 
 export function Commit({ batchId, count }: { batchId: number; count: number }) {

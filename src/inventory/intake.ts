@@ -1,16 +1,17 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import {
   cardSet, type Condition, intakeBatch, intakeLine, marketPrice, printing, sku, stockMovement,
 } from "@/db/schema";
 import { getGame } from "@/games";
+import { place, putAwayList, setBoxFull, shelfOf } from "./boxes";
 
 /** Shown to staff as-is; anything else is treated as a bug. */
 export class InventoryError extends Error {}
 
 export type NewLine = {
   batchId: number; printingId: number; finish: string; condition: Condition;
-  language: string; quantity: number; locationId: number;
+  language: string; quantity: number;
 };
 
 /** Locks the batch so nobody can add to it while it is being committed. */
@@ -35,12 +36,14 @@ export async function createBatch(db: Db, staffId: string, input: { gameId: stri
   return row.id;
 }
 
+/** Adds cards to a draft. Their place in the sorted boxes is worked out here, not chosen by staff. */
 export async function addLine(db: Db, staffId: string, line: NewLine) {
   return db.transaction(async (tx) => {
     const batch = await lockDraft(tx as Db, line.batchId, "share");
     await checkGame(tx as Db, line.printingId, batch.gameId);
     checkLanguage(batch.gameId, line.language);
-    const [row] = await tx.insert(intakeLine).values({ ...line, createdBy: staffId }).returning({ id: intakeLine.id });
+    const locationId = await place(tx as Db, await shelfOf(tx as Db, batch.gameId, line.printingId));
+    const [row] = await tx.insert(intakeLine).values({ ...line, locationId, createdBy: staffId }).returning({ id: intakeLine.id });
     return row.id;
   });
 }
@@ -53,9 +56,16 @@ export async function updateLine(db: Db, batchId: number, lineId: number, change
     const batch = await lockDraft(tx as Db, batchId, "share");
     if (change.printingId !== undefined) await checkGame(tx as Db, change.printingId, batch.gameId);
     if (change.language !== undefined) checkLanguage(batch.gameId, change.language);
-    const done = await tx.update(intakeLine).set(change)
-      .where(and(eq(intakeLine.id, lineId), eq(intakeLine.batchId, batchId))).returning({ id: intakeLine.id });
-    if (!done.length) throw new InventoryError("That line was already removed.");
+    const mine = and(eq(intakeLine.id, lineId), eq(intakeLine.batchId, batchId));
+    const [line] = await tx.select().from(intakeLine).where(mine).for("update");
+    if (!line) throw new InventoryError("That line was already removed.");
+    let locationId = line.locationId;
+    if (change.printingId !== undefined && change.printingId !== line.printingId) {
+      const [before, now] = [await shelfOf(tx as Db, batch.gameId, line.printingId), await shelfOf(tx as Db, batch.gameId, change.printingId)];
+      // Another version of the same rarity stays where it is, even if that box has filled up since.
+      if (before.box !== now.box || before.column !== now.column) locationId = await place(tx as Db, now);
+    }
+    await tx.update(intakeLine).set({ ...change, locationId }).where(mine);
   });
 }
 
@@ -63,6 +73,26 @@ export async function removeLine(db: Db, batchId: number, lineId: number) {
   await db.transaction(async (tx) => {
     await lockDraft(tx as Db, batchId, "share");
     await tx.delete(intakeLine).where(and(eq(intakeLine.id, lineId), eq(intakeLine.batchId, batchId)));
+  });
+}
+
+/**
+ * The box filled up while putting a batch away: this line and the ones after it that were meant for that box go to the
+ * next box. Lines before it are already inside and stay.
+ */
+export async function boxFullAt(db: Db, batchId: number, lineId: number) {
+  await db.transaction(async (tx) => {
+    await lockDraft(tx as Db, batchId, "update");
+    const list = await putAwayList(tx as Db, batchId);
+    const from = list.findIndex((l) => l.id === lineId);
+    if (from < 0) throw new InventoryError("That line was already removed.");
+    const { boxId } = list[from];
+    if (!boxId) throw new InventoryError("That card is not in a numbered box.");
+    await setBoxFull(tx as Db, boxId, true);
+    const columns = Map.groupBy(list.slice(from).filter((l) => l.boxId === boxId), (l) => l.shelf.column);
+    for (const lines of columns.values())
+      await tx.update(intakeLine).set({ locationId: await place(tx as Db, lines[0].shelf) })
+        .where(inArray(intakeLine.id, lines.map((l) => l.id)));
   });
 }
 

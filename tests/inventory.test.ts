@@ -1,10 +1,10 @@
 import { beforeEach, expect, test } from "bun:test";
 import { eq, sql } from "drizzle-orm";
 import type { Db } from "@/db";
-import { intakeBatch, intakeLine, sku, stockLevel, stockMovement } from "@/db/schema";
+import { intakeBatch, intakeLine, location, sku, stockLevel, stockMovement } from "@/db/schema";
 import { syncScryfall } from "@/games/mtg/sync";
 import { addLine, allocateCost, commitBatch, createBatch, type NewLine, removeLine, updateLine } from "@/inventory/intake";
-import { addLocation, listLocations } from "@/inventory/locations";
+import { listLocations } from "@/inventory/locations";
 import { searchPrintings } from "@/inventory/search";
 import { bulkFile, rawCard, testDb } from "./helpers";
 
@@ -14,7 +14,7 @@ beforeEach(async () => {
   await syncScryfall(db, { file: bulkFile([rawCard({ set: "aaa", collector_number: "1★" })]), log: () => {} });
   const [p] = await searchPrintings(db, "mtg", "aaa 1*");
   batchId = await createBatch(db, "staff", { gameId: "mtg", source: "Walk-in" });
-  base = { batchId, printingId: p.id, finish: "nonfoil", condition: "NM", language: "en", quantity: 3, locationId: await addLocation(db, "Backroom > Box A1") };
+  base = { batchId, printingId: p.id, finish: "nonfoil", condition: "NM", language: "en", quantity: 3 };
 });
 const failure = async (p: PromiseLike<unknown>) => {
   try { await p; } catch (e) { const err = e as Error; return `${err.message} ${(err.cause as Error)?.message ?? ""}`; }
@@ -59,10 +59,12 @@ test("stock never goes negative and always equals its log", async () => {
   await addLine(db, "staff", base);
   await commitBatch(db, "staff", batchId, null);
   const [{ id: skuId }] = await db.select().from(sku);
-  const sell = (delta: number) => db.insert(stockMovement).values({ skuId, locationId: base.locationId, delta, reason: "sale", staffId: "staff" });
+  const [{ locationId }] = await db.select().from(stockLevel);
+  // What the POS does when it processes an order
+  const sell = (delta: number) => db.insert(stockMovement).values({ skuId, locationId, delta, reason: "sale", staffId: "staff" });
   await sell(-2);
   expect(await failure(sell(-2))).toMatch(/stock_not_negative/);
-  const elsewhere = await addLocation(db, "Case 1");
+  const [{ id: elsewhere }] = await db.insert(location).values({ name: "Case 1" }).returning();
   expect(await failure(db.insert(stockMovement).values({ skuId, locationId: elsewhere, delta: -1, reason: "sale", staffId: "staff" }))).toMatch(/not enough stock/i);
   const [{ total }] = await db.select({ total: sql<number>`sum(${stockMovement.delta})::int` }).from(stockMovement);
   expect((await db.select().from(stockLevel)).map((s) => s.quantity)).toEqual([total]);
@@ -81,11 +83,10 @@ test("cost is split by market value", () => {
   expect(allocateCost(10, [{ quantity: 4, market: null }])).toEqual([2.5]);
 });
 
-test("locations reuse existing levels and sort naturally", async () => {
-  expect(await addLocation(db, "Backroom>Box A1")).toBe(base.locationId);
-  await addLocation(db, "Backroom > Box A10");
-  await addLocation(db, "Backroom > Box A2");
-  expect((await listLocations(db)).map((l) => l.path)).toEqual(["Backroom", "Backroom > Box A1", "Backroom > Box A2", "Backroom > Box A10"]);
+test("locations sort naturally", async () => {
+  const [{ id: parentId }] = await db.insert(location).values({ name: "Shelf" }).returning();
+  await db.insert(location).values(["Box 10", "Box 2", "Box 1"].map((name) => ({ parentId, name })));
+  expect((await listLocations(db)).map((l) => l.path)).toEqual(["Shelf", "Shelf > Box 1", "Shelf > Box 2", "Shelf > Box 10"]);
 });
 
 test("a scanned line can be corrected until the batch is committed", async () => {

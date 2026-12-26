@@ -5,7 +5,7 @@ Stock, batches and search are shared, so they should not need changes. If they d
 1. **Tables:** add `src/db/schema/<game>.ts` with one table keyed by `card_id` (facts about the game piece) and one keyed
    by `printing_id` (facts about that version). Export it from `src/db/schema/index.ts`, then run `bun run db:generate`.
 2. **Module:** add `src/games/<game>/index.ts` with a `GameModule`: finishes, languages, how collector numbers are typed,
-   and `sync`. Register it in `src/games/index.ts`.
+   `sync`, and `shelves` (which box and column a card is kept in). Register it in `src/games/index.ts`.
 3. **Sync:** fill the shared tables (`card_set`, `card`, `printing`, `printing_finish`, `external_id`)
    and your two tables. It must be safe to rerun and must never delete a printing; set `active = false`.
 4. **Prices (optional):** give the module a `prices` source that returns one row per printing and finish. Replacing

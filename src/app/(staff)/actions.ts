@@ -4,8 +4,8 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { CONDITIONS } from "@/db/schema";
+import { setBoxFull as markBox } from "@/inventory/boxes";
 import * as intake from "@/inventory/intake";
-import * as locations from "@/inventory/locations";
 import { requireStaff } from "@/staff";
 
 export type Result = { error?: string };
@@ -13,7 +13,7 @@ const id = z.coerce.number().int().positive();
 
 const lineInput = z.object({
   batchId: id, printingId: id, finish: z.string().max(40), condition: z.enum(CONDITIONS),
-  language: z.string().max(10), quantity: z.number().int().min(1).max(9999), locationId: id,
+  language: z.string().max(10), quantity: z.number().int().min(1).max(9999),
 });
 
 /** Turns problems staff can fix into messages; real bugs still surface as errors. */
@@ -67,9 +67,16 @@ export async function commitBatch(batchId: number, cost: string): Promise<Result
   return result;
 }
 
-export async function addLocation(form: FormData) {
+/** The box filled up at this line while putting the batch away. */
+export async function boxFullAt(batchId: number, lineId: number): Promise<Result> {
   await requireStaff();
-  const path = z.string().max(300).parse(form.get("path"));
-  if (path.split(">").some((n) => n.trim())) await locations.addLocation(getDb(), path);
+  const result = await attempt(() => intake.boxFullAt(getDb(), id.parse(batchId), id.parse(lineId)));
+  revalidatePath("/", "layout");
+  return result;
+}
+
+export async function setBoxFull(boxId: number, full: boolean) {
+  await requireStaff();
+  await markBox(getDb(), id.parse(boxId), z.boolean().parse(full));
   revalidatePath("/", "layout");
 }

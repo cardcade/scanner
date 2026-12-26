@@ -22,12 +22,29 @@ To try it without Neon, run `bun run db:local` in one terminal and use the addre
 
 ## Entering cards
 
-1. **Locations:** add your boxes and cases first, e.g. `Backroom > Box A3 > Row 2`.
-2. **Add cards:** start a batch for each pile.
-3. Type `frc 21` or `sol ring`, use the arrow keys to choose, and press Enter.
-4. Then: `F` finish, `N` `L` `M` `H` `D` condition, digits for quantity, Enter to add, Esc to go back.
-   Finish, condition and location stay the same for the next card. For `★` in a number, type `*`.
+1. **Add cards:** start a batch for each pile.
+2. Type `frc 21` or `sol ring`, use the arrow keys to choose, and press Enter.
+3. Then: `F` finish, `N` `L` `M` `H` `D` condition, digits for quantity, Enter to add, Esc to go back.
+   Finish and condition stay the same for the next card. For `★` in a number, type `*`.
+4. **Sort into boxes** shows the pile in shelf order and where each card goes. If a box has no room left, press
+   **Box full before this** on the first card that does not fit.
 5. **Put into stock** when the pile is done. Until then nothing counts as stock.
+
+## Where cards are kept
+
+The app decides: rarity picks the box, color picks the column, and cards are A-Z within a column, e.g.
+`Magic Rare & Mythic > Box 1 > Blue`. One batch therefore ends up in many places.
+
+- **Boxes:** Rare & Mythic, Uncommon, and Common, with columns White, Blue, Black, Red, Green.
+- **Other colors:** each rarity has separate boxes for Multicolor, Colorless and Land.
+- **Full boxes:** staff say when a box is full; the app then creates the next number. **Locations** can also mark a box
+  full, or as having room again.
+
+The rules for Magic are in `src/games/mtg/shelf.ts`.
+
+## Selling
+
+Not here. Customers order on the web front, and the POS receives and processes the order. Those are separate projects.
 
 ## When a new set comes out
 
@@ -70,7 +87,7 @@ database `DATABASE_URL` in `.env` points to.
 - `src/db/schema/inventory.ts`: SKUs, locations, batches and stock, the same for every game
 - `src/pricing/`: today's market prices
 - `src/games/`: one folder per game
-- `src/inventory/`: the only code that changes stock
+- `src/inventory/`: the only code here that changes stock; `boxes.ts` decides where cards go
 
 Stock changes only by adding a row to `stock_movement`. The database then updates `stock_level` itself,
 refuses to go below zero, and refuses to edit the log.
